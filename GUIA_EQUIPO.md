@@ -1,4 +1,4 @@
-# Guía para el equipo — Ofensivo / No Ofensivo
+# Guía del proyecto — Ofensivo / No Ofensivo
 
 Repositorio: **[github.com/Gad-gg-23/Ofencivo_O_No](https://github.com/Gad-gg-23/Ofencivo_O_No)**
 
@@ -59,7 +59,7 @@ python predecir.py --texto "ese pelotudo no sabe nada" --ensamble
   (`Acoso-Twitter-Es`) y varios países de LatAm (`HaSCoSVa`, solo su parte latinoamericana).
 - **Ofensas por sentido**: `HateCheck` (frases de lingüistas: desprecio implícito,
   deshumanización, amenazas, y sus contrastes no ofensivos) + `frases/ofensas_implicitas.csv`
-  (292 frases del equipo en 29 patrones, incluyendo frases no ofensivas con la misma estructura).
+  (292 frases propias en 29 patrones, incluyendo frases no ofensivas con la misma estructura).
 - **Jerga**: `lexicon/jerga_mexicana.csv` (México) y `lexicon/jerga_regional.csv` (99 términos de
   16 países). Se convierten en oraciones de entrenamiento, no en reglas: una palabra ambigua
   como "boludo" o "weón" genera un ejemplo insultante y uno amistoso, para que la red aprenda a
@@ -89,6 +89,17 @@ español leyendo páginas web, de modo que palabras parecidas quedan cerca. Ejem
 "pelotudo" está junto a "boludo", y "naco" junto a "joto", "culero" y "wey". Esos vectores se
 dejan congelados. Así la red sabe desde el principio cosas que nuestros datos no le enseñan, y
 solo entrena 123 mil parámetros: los filtros y las capas densas.
+
+---
+
+## Agregar tus propias frases
+
+Pega frases en `frases/mis_frases.csv` (una por fila: `texto,ofensivo`, con 1 = ofensiva y 0 = no
+ofensiva) y vuelve a correr `preparar_datos.py`, `preparar_embeddings.py`, `entrenar.py` y
+`evaluar.py`. Lo ideal son **pares**: una ofensa sin groserías y una frase no ofensiva parecida.
+Cerca del 40% de tus frases queda apartado en `prueba_propia.tsv` y solo se usa para evaluar, así
+que `evaluar.py` te dice frase por frase cuáles acierta la red con frases que nunca vio. Más
+detalle en el README.
 
 ---
 

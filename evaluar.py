@@ -8,6 +8,9 @@ Evalúa el baseline, la red CNN y el ensamble por votación sobre:
    ofensivos) de plantillas/patrones que el entrenamiento nunca vio -- mide
    si el modelo entiende el sentido de la frase o solo reconoce palabras.
 
+3. prueba_propia.tsv (si existe): la parte de prueba de frases/mis_frases.csv,
+   con el resultado frase por frase.
+
 Además desglosa por fuente. Todo se guarda en salidas/.
 
     python evaluar.py
@@ -91,6 +94,9 @@ def predictores():
 def main():
     prueba = _leer_tsv(config.RUTA_PROCESADOS / "prueba.tsv")
     sentido = _leer_tsv(config.RUTA_PROCESADOS / "prueba_sentido.tsv")
+    ruta_propia = config.RUTA_PROCESADOS / "prueba_propia.tsv"
+    propia = _leer_tsv(ruta_propia) if ruta_propia.exists() else pd.DataFrame()
+    pred_propia = {}
 
     modelos = predictores()
     if not modelos:
@@ -102,6 +108,9 @@ def main():
         pred_prueba = predecir_fn(list(prueba["texto"]))
         filas += evaluar_modelo(nombre, pred_prueba, prueba, "prueba", con_bootstrap=True)
         filas += evaluar_modelo(nombre, predecir_fn(list(sentido["texto"])), sentido, "prueba_sentido")
+        if not propia.empty:
+            pred_propia[nombre] = np.asarray(predecir_fn(list(propia["texto"])))
+            filas += evaluar_modelo(nombre, pred_propia[nombre], propia, "prueba_propia")
         if nombre in ("red_cnn", "voto_ensamble"):
             ruta = config.RUTA_MATRIZ_CONFUSION_CSV if nombre == "red_cnn" else config.RUTA_MATRIZ_CONFUSION_ENSAMBLE_CSV
             pd.DataFrame(confusion_matrix(prueba["ofensivo"], pred_prueba),
@@ -120,6 +129,14 @@ def main():
     print("\n== prueba_sentido.tsv (ofensas sin groserías, plantillas nunca vistas) ==")
     print(general[general["conjunto"] == "prueba_sentido"][
         ["modelo", "accuracy", "precision_ofensivo", "recall_ofensivo", "f1_ofensivo"]].to_string(index=False))
+    if not propia.empty:
+        print(f"\n== prueba_propia.tsv ({len(propia)} frases tuyas que la red nunca vio) ==")
+        resultado = propia[["texto", "ofensivo"]].copy()
+        resultado["real"] = resultado.pop("ofensivo").map({0: "no_ofens", 1: "OFENSIVA"})
+        for nombre, pred in pred_propia.items():
+            resultado[nombre] = np.where(pred == propia["ofensivo"].to_numpy(), "acierta", "FALLA")
+        pd.set_option("display.max_colwidth", 70, "display.width", 200)
+        print(resultado.to_string(index=False))
     print(f"\nOK: tabla completa (también por fuente) en {config.RUTA_RESULTADOS_CSV}")
 
 

@@ -27,12 +27,19 @@ RUTA_PROCESADOS = RUTA_DATOS / "procesados"  # train/val/test ya limpios y unido
 
 RUTA_SALIDAS = RAIZ / "salidas"
 
-# Datos armados por el equipo (van en Git):
+# Datos armados a mano (van en Git):
 RUTAS_LEXICON = [
     RAIZ / "lexicon" / "jerga_mexicana.csv",   # modismos de México
     RAIZ / "lexicon" / "jerga_regional.csv",   # Argentina, Chile, Colombia, Perú, Caribe, Centroamérica...
 ]
 RUTA_OFENSAS_IMPLICITAS = RAIZ / "frases" / "ofensas_implicitas.csv"  # ofensas sin groserías + contrastes
+
+# Frases encontradas o escritas a mano, una por fila (texto, ofensivo 0/1). Cada
+# frase se reparte de forma fija (por un hash de su texto) entre entrenamiento
+# y prueba_propia.tsv, que SOLO se usa para evaluar: así se mide con frases que
+# la red nunca vio, y a la vez las demás le enseñan.
+RUTA_MIS_FRASES = RAIZ / "frases" / "mis_frases.csv"
+PROPORCION_MIS_FRASES_PRUEBA = 0.4
 
 # =========================================================
 # FUENTES DE DATOS (todas públicas, sin login)

@@ -35,7 +35,7 @@ Solo español de Latinoamérica. Fuentes públicas:
 | [`somosnlp-hackathon-2022/Dataset-Acoso-Twitter-Es`](https://huggingface.co/datasets/somosnlp-hackathon-2022/Dataset-Acoso-Twitter-Es) | Perú | Tuits con / sin acoso | 474 | — |
 | [`Paul/hatecheck-spanish`](https://huggingface.co/datasets/Paul/hatecheck-spanish) | Español neutro | Frases de prueba de lingüistas: desprecio implícito, deshumanización, amenazas, y sus contrastes no ofensivos | 3,745 | CC-BY-4.0 |
 
-Datos armados por el equipo (en el repo):
+Datos armados a mano (en el repo):
 
 | Archivo | Qué es |
 |---|---|
@@ -53,6 +53,22 @@ No se usaron: OffendES (español de España), los datasets en inglés, ni
 confiables). No hay dataset mexicano abierto: MEX-A3T y HOMO-MEX piden formulario de registro;
 México queda cubierto por el léxico.
 
+### Agregar tus propias frases (`frases/mis_frases.csv`)
+
+Una frase por fila, con su etiqueta: `texto,ofensivo` (1 = ofensiva, 0 = no ofensiva). Conviene
+agregar **pares**: una frase ofensiva sin groserías y otra no ofensiva que se le parezca ("Mi
+vecina es gorda y es amabilísima"). Después:
+
+```bash
+python preparar_datos.py && python preparar_embeddings.py && python entrenar.py && python evaluar.py
+```
+
+`preparar_datos.py` reparte cada frase de forma fija (por un hash de su texto): ~60% va a
+entrenamiento (repetida ×5, como las demás frases de sentido) y ~40% a `prueba_propia.tsv`,
+que **solo se usa para evaluar**. `evaluar.py` muestra, frase por frase, cuáles acierta cada
+modelo. Cuantas más frases agregues, más confiable ese número; con pocas, un solo acierto o
+fallo cambia mucho el porcentaje.
+
 ### Cómo se arman los conjuntos (`preparar_datos.py`)
 
 | Archivo | Contenido |
@@ -60,6 +76,7 @@ México queda cubierto por el léxico.
 | `entrenamiento.tsv` | 80% de los tuits + frases de sentido (70% de los grupos, repetidas ×5) + oraciones de los léxicos |
 | `validacion.tsv` / `prueba.tsv` | 10% / 10% de los tuits, estratificado por fuente y etiqueta |
 | `prueba_sentido.tsv` | 30% de las frases de sentido, apartadas por **plantilla/patrón completo**: la red nunca vio esas construcciones |
+| `prueba_propia.tsv` | ~40% de `frases/mis_frases.csv`, solo para evaluar |
 
 - **Los léxicos se vuelven oraciones de entrenamiento, no reglas.** Una palabra ambigua
   ("boludo", "weón", "naco") genera un ejemplo insultante y uno amistoso, para que la red decida
@@ -160,7 +177,7 @@ entrenar_categorias.py     detectores por categoría del comité
 votar.py                   ensamble por votación
 evaluar.py                 compara los 3 en prueba.tsv y prueba_sentido.tsv
 predecir.py                clasifica una frase (CNN; --ensamble para votar); --explicar
-lexicon/                   jerga mexicana y regional (armado por el equipo)
-frases/                    ofensas sin groserías y contrastes (armado por el equipo)
+lexicon/                   jerga mexicana y regional (armado a mano)
+frases/                    ofensas sin groserías y contrastes + mis_frases.csv (armado a mano)
 colab/Ofensivo_Colab.ipynb opcional, por si no quieres usar tu CPU
 ```
