@@ -5,10 +5,10 @@ e insulto_personal. Cada uno es un TF-IDF + Regresión Logística chico,
 entrenado con las filas de la fuente que trae esa etiqueta -- nunca se le
 asigna 0 a una fuente que no anotó esa categoría (ver el porqué en
 config.py, sección DETECTORES DE CATEGORÍA) -- MÁS ejemplos sintéticos de
-lexicon_mx.py (modismos mexicanos como "naco"/"prieto" que ni piuba_odio
--Twitter argentino- ni OffendES traen; ver config.py, sección LÉXICO DE
-MODISMOS MEXICANOS). Esos ejemplos solo se agregan a entrenamiento, nunca a
-prueba.
+lexico.py (jerga de México y del resto de Latinoamérica que piuba_odio
+-Twitter argentino- no trae). insulto_personal no tiene fuente real
+anotada y se entrena solo con el léxico. Los ejemplos del léxico solo se
+agregan a entrenamiento, nunca a prueba.
 
 Requiere: python preparar_datos.py (reutiliza su split train/test, para no
 inventar una partición nueva que sí tenga fuga de datos entre ambos).
@@ -31,7 +31,8 @@ from sklearn.metrics import f1_score
 from sklearn.pipeline import Pipeline
 
 import config
-import lexicon_mx
+import lexico
+from preparar_datos import normalizar
 
 
 def _leer_tsv(ruta):
@@ -45,7 +46,10 @@ def _cargar_fuente_cruda(fuente):
     ruta = config.RUTA_CRUDOS / f"{fuente}.csv"
     if not ruta.exists():
         return None
-    return pd.read_csv(ruta, keep_default_na=False).drop_duplicates(subset="texto")
+    crudo = pd.read_csv(ruta, keep_default_na=False)
+    # Mismo texto normalizado que en los TSV, para que el cruce por texto exacto coincida.
+    crudo["texto"] = crudo["texto"].map(normalizar)
+    return crudo.drop_duplicates(subset="texto")
 
 
 def _etiqueta_binaria(df, columna_extra, valores_positivos):
@@ -64,25 +68,27 @@ def _particion_categoria(nombre_split_tsv, fuente, crudo):
 
 def entrenar_categoria(nombre, info, df_lexicon):
     fuente = info["fuente"]
-    columna_extra, valores_positivos = info["columna_extra"], info["valores_positivos"]
-    crudo = _cargar_fuente_cruda(fuente)
+    crudo = _cargar_fuente_cruda(fuente) if fuente else None
 
     textos_train, etiquetas_train = [], []
     textos_test, etiquetas_test = [], []
 
-    if crudo is None:
+    if fuente is None:
+        print(f"  {nombre}: sin fuente real anotada, se entrena solo con el léxico")
+    elif crudo is None:
         print(f"  {nombre}: falta data/crudos/{fuente}.csv "
               f"(corre: python descargar_datos.py --fuente {fuente}), sigue solo con léxico si hay")
     else:
         train = _particion_categoria("entrenamiento.tsv", fuente, crudo)
         test = _particion_categoria("prueba.tsv", fuente, crudo)
         if len(train) > 0:
+            columna_extra, valores_positivos = info["columna_extra"], info["valores_positivos"]
             textos_train.extend(train["texto"])
             etiquetas_train.extend(_etiqueta_binaria(train, columna_extra, valores_positivos))
             textos_test.extend(test["texto"])
             etiquetas_test.extend(_etiqueta_binaria(test, columna_extra, valores_positivos))
 
-    ejemplos_lexicon = lexicon_mx.generar_ejemplos(nombre, df_lexicon)
+    ejemplos_lexicon = lexico.generar_ejemplos(nombre, df_lexicon)
     textos_train.extend(texto for texto, _ in ejemplos_lexicon)
     etiquetas_train.extend(etiqueta for _, etiqueta in ejemplos_lexicon)
 
@@ -125,7 +131,7 @@ def entrenar_categoria(nombre, info, df_lexicon):
 
 def main():
     print("Entrenando detectores de categoría (uno por categoría, solo con su fuente de origen + léxico)...")
-    df_lexicon = lexicon_mx.cargar_lexicon()
+    df_lexicon = lexico.cargar_lexicon()
     detectores = {}
     resumenes = []
     for nombre, info in config.CATEGORIAS.items():
@@ -136,7 +142,7 @@ def main():
 
     if not detectores:
         raise SystemExit("No se entrenó ningún detector de categoría -- revisa que hayas descargado "
-                          "las fuentes que usa config.CATEGORIAS (piuba_odio, offendes).")
+                          "las fuentes que usa config.CATEGORIAS (piuba_odio).")
 
     config.RUTA_SALIDAS.mkdir(parents=True, exist_ok=True)
     joblib.dump(detectores, config.RUTA_DETECTORES_CATEGORIA)

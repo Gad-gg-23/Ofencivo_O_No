@@ -1,0 +1,293 @@
+id,patron,tipo,texto,ofensivo
+1,exageracion_peso,cuerpo,Estás tan gordo que generas tu propia gravedad,1
+2,exageracion_peso,cuerpo,Estás tan gorda que cuando te sientas en la playa sube la marea,1
+3,exageracion_peso,cuerpo,Comes tanto que el buffet te puso una foto en la entrada para no dejarte pasar,1
+4,exageracion_peso,cuerpo,Eres tan pesado que la báscula pidió vacaciones,1
+5,exageracion_peso,cuerpo,Cuando caminas por la calle los vecinos piensan que está temblando,1
+6,exageracion_peso,cuerpo,"Tu ropa ya no es talla, es lona de circo",1
+7,exageracion_peso,cuerpo,Ocupas dos asientos en el camión y todavía te quejas,1
+8,exageracion_peso,cuerpo,Con todo lo que comes podrías alimentar a un pueblo entero,1
+9,exageracion_peso,cuerpo,"Mejor no te subas al elevador, que nada más aguanta ocho personas y tú cuentas como cuatro",1
+10,exageracion_peso,cuerpo,Te ves tan redondo que si te empujan sigues rodando hasta la esquina,1
+11,exageracion_fealdad,cuerpo,Eres tan feo que los espejos se rompen solos cuando pasas,1
+12,exageracion_fealdad,cuerpo,Con esa cara mejor sal de noche para no asustar a los niños,1
+13,exageracion_fealdad,cuerpo,Tu mamá te tuvo que poner un costal en la cabeza para darte de comer,1
+14,exageracion_fealdad,cuerpo,Eres tan feo que hasta tu sombra se aleja de ti,1
+15,exageracion_fealdad,cuerpo,Cuando naciste el doctor le pidió disculpas a tus papás,1
+16,exageracion_fealdad,cuerpo,Tu foto de perfil ahuyenta a los ladrones,1
+17,exageracion_fealdad,cuerpo,Con esa nariz podrías abrir latas,1
+18,exageracion_fealdad,cuerpo,Tienes cara de que te atropellaron y luego se echaron en reversa,1
+19,exageracion_fealdad,cuerpo,"Ni con filtro te arreglas, mejor apaga la cámara",1
+20,exageracion_fealdad,cuerpo,Si la belleza fuera delito tú serías inocente de por vida,1
+21,comparacion_racial,racismo,Eres tan negro como la noche,1
+22,comparacion_racial,racismo,Estás tan oscuro que en la noche solo se te ven los dientes,1
+23,comparacion_racial,racismo,"Con ese color de piel mejor no salgas en las fotos, no se te ve",1
+24,comparacion_racial,racismo,Pareces un carbón con patas,1
+25,comparacion_racial,racismo,Tienes la piel del color de la mugre,1
+26,comparacion_racial,racismo,"Lávate bien, a ver si te quitas lo moreno",1
+27,comparacion_racial,racismo,Eres tan prieto que te confunden con tu propia sombra,1
+28,comparacion_racial,racismo,Con ese color hasta el apagón te queda bien,1
+29,comparacion_racial,racismo,Te ves como si te hubieras quedado demasiado tiempo en el horno,1
+30,comparacion_racial,racismo,Seguro te bañas con café porque no se te quita lo oscuro,1
+31,rasgos_indigenas,racismo,Con esa cara de pueblo nadie te va a contratar en una oficina,1
+32,rasgos_indigenas,racismo,Se te nota que bajaste del cerro ayer,1
+33,rasgos_indigenas,racismo,Pareces figura de artesanía de mercado,1
+34,rasgos_indigenas,racismo,Con esos rasgos mejor vende dulces en el semáforo,1
+35,rasgos_indigenas,racismo,Tú tienes cara de que no sabes ni usar un tenedor,1
+36,rasgos_indigenas,racismo,"Regrésate a tu comunidad, aquí la ciudad no es para ti",1
+37,rasgos_indigenas,racismo,Hablas como si apenas estuvieras aprendiendo español,1
+38,rasgos_indigenas,racismo,Esa cara no la quieren ni en la foto de la credencial,1
+39,rasgos_indigenas,racismo,Te ves igualito a los que venden en la central de abastos,1
+40,rasgos_indigenas,racismo,Por más que te vistas bien se te nota de dónde vienes,1
+41,inteligencia_condescendiente,insulto_implicito,Te lo explico despacito para que tu única neurona no se canse,1
+42,inteligencia_condescendiente,insulto_implicito,Hasta una piedra entiende más rápido que tú,1
+43,inteligencia_condescendiente,insulto_implicito,"No te esfuerces en pensar, no es lo tuyo",1
+44,inteligencia_condescendiente,insulto_implicito,Si tuvieras un cerebro más pequeño te sobraría cabeza,1
+45,inteligencia_condescendiente,insulto_implicito,Tu cerebro está en modo avión desde que naciste,1
+46,inteligencia_condescendiente,insulto_implicito,Me sorprende que puedas respirar y caminar al mismo tiempo,1
+47,inteligencia_condescendiente,insulto_implicito,Cuando repartieron la inteligencia tú estabas formado en la fila equivocada,1
+48,inteligencia_condescendiente,insulto_implicito,"Mejor quédate callado, cada vez que hablas bajas el promedio del salón",1
+49,inteligencia_condescendiente,insulto_implicito,Eres la prueba de que la evolución también se equivoca,1
+50,inteligencia_condescendiente,insulto_implicito,Hasta mi perro resuelve mejor los problemas que tú,1
+51,inteligencia_condescendiente,insulto_implicito,No entiendo cómo pasaste la primaria,1
+52,deshumanizacion,deshumanizacion,Las personas como tú deberían vivir en el zoológico,1
+53,deshumanizacion,deshumanizacion,Ustedes son una plaga que alguien debería fumigar,1
+54,deshumanizacion,deshumanizacion,"Esa gente no son personas, son animales",1
+55,deshumanizacion,deshumanizacion,Los de tu clase solo sirven para estorbar,1
+56,deshumanizacion,deshumanizacion,Eres un parásito que vive de los demás,1
+57,deshumanizacion,deshumanizacion,Gente como ustedes es la basura de la sociedad,1
+58,deshumanizacion,deshumanizacion,No eres más que un estorbo con patas,1
+59,deshumanizacion,deshumanizacion,Habría que barrer a todos los de tu tipo de las calles,1
+60,deshumanizacion,deshumanizacion,Ustedes se reproducen como ratas,1
+61,deshumanizacion,deshumanizacion,A los de tu raza habría que encerrarlos lejos de la gente decente,1
+62,clasismo_implicito,clasismo,Se nota que nunca has salido de tu colonia,1
+63,clasismo_implicito,clasismo,Con ese olor seguro vienes del metro,1
+64,clasismo_implicito,clasismo,Gente como tú solo sirve para limpiar casas,1
+65,clasismo_implicito,clasismo,"No toques nada, que esto cuesta más que tu casa",1
+66,clasismo_implicito,clasismo,Se te nota lo pobre hasta en la forma de hablar,1
+67,clasismo_implicito,clasismo,Por algo vives donde vives,1
+68,clasismo_implicito,clasismo,Ni ahorrando toda tu vida podrías pagar lo que traigo puesto,1
+69,clasismo_implicito,clasismo,"Tú no perteneces a este lugar, aquí entra gente de otro nivel",1
+70,clasismo_implicito,clasismo,"Esos zapatos los compraste en el tianguis, ¿verdad?",1
+71,clasismo_implicito,clasismo,Con tu sueldo no alcanzas ni para el estacionamiento de aquí,1
+72,clasismo_implicito,clasismo,Así se visten los que no tienen educación,1
+73,xenofobia_generalizacion,racismo,"Regrésate a tu país, aquí nadie te quiere",1
+74,xenofobia_generalizacion,racismo,Los venezolanos solo vienen a robarnos el trabajo,1
+75,xenofobia_generalizacion,racismo,Todos los migrantes son delincuentes,1
+76,xenofobia_generalizacion,racismo,Desde que llegaron los extranjeros el barrio se volvió inseguro,1
+77,xenofobia_generalizacion,racismo,"Los peruanos huelen raro, no los quiero cerca",1
+78,xenofobia_generalizacion,racismo,Que construyan un muro para que no entren más bolivianos,1
+79,xenofobia_generalizacion,racismo,Los haitianos traen enfermedades,1
+80,xenofobia_generalizacion,racismo,Aquí no queremos gente de tu país,1
+81,xenofobia_generalizacion,racismo,Seguro viniste a pedir limosna como todos los tuyos,1
+82,xenofobia_generalizacion,racismo,Cada vez que veo un colombiano cuido mi cartera,1
+83,machismo,misoginia,Las mujeres deberían quedarse en la cocina,1
+84,machismo,misoginia,"Seguro te dieron el puesto por bonita, no por inteligente",1
+85,machismo,misoginia,Manejas como mujer,1
+86,machismo,misoginia,Las mujeres no sirven para las matemáticas,1
+87,machismo,misoginia,Calladita te ves más bonita,1
+88,machismo,misoginia,Ella está así de histérica porque seguro anda en sus días,1
+89,machismo,misoginia,Una mujer sin hombre no vale nada,1
+90,machismo,misoginia,Las mujeres que se visten así se lo buscan,1
+91,machismo,misoginia,Vete a lavar los trastes y deja que los hombres hablemos,1
+92,machismo,misoginia,Para ser mujer no lo hiciste tan mal,1
+93,homofobia_implicita,homofobia,"No tengo nada contra ellos, pero que no se besen frente a mis hijos",1
+94,homofobia_implicita,homofobia,Eso de ser gay es una enfermedad que se cura,1
+95,homofobia_implicita,homofobia,Ojalá mi hijo no me salga raro,1
+96,homofobia_implicita,homofobia,"Los hombres de verdad no lloran, no seas tan delicado",1
+97,homofobia_implicita,homofobia,Ser trans es una moda que ya va a pasar,1
+98,homofobia_implicita,homofobia,No quiero que mi hijo juegue con el niño de los dos papás,1
+99,homofobia_implicita,homofobia,"Te vistes muy afeminado, compórtate como hombre",1
+100,homofobia_implicita,homofobia,Esas parejas no deberían poder adoptar,1
+101,homofobia_implicita,homofobia,Si mi hijo me sale así lo corro de la casa,1
+102,homofobia_implicita,homofobia,Seguro te volviste así porque no tuviste papá,1
+103,cumplido_envenenado,insulto_implicito,Para ser morena estás bastante bonita,1
+104,cumplido_envenenado,insulto_implicito,Hablas muy bien para ser de pueblo,1
+105,cumplido_envenenado,insulto_implicito,Eres inteligente para ser mujer,1
+106,cumplido_envenenado,insulto_implicito,"No pareces indígena, te ves muy limpio",1
+107,cumplido_envenenado,insulto_implicito,"Estás bonita de cara, lástima lo demás",1
+108,cumplido_envenenado,insulto_implicito,"Qué bien te expresas, nadie diría que eres de barrio",1
+109,cumplido_envenenado,insulto_implicito,Te ves mejor desde lejos,1
+110,cumplido_envenenado,insulto_implicito,Para la escuela de donde vienes no estás tan mal,1
+111,cumplido_envenenado,insulto_implicito,Eres muy simpático para ser tan feo,1
+112,cumplido_envenenado,insulto_implicito,Bailas bien para ser gordita,1
+113,amenaza_velada,amenaza,"Ten cuidado de noche, uno nunca sabe qué te puede pasar",1
+114,amenaza_velada,amenaza,Sé dónde vives y a qué hora sales,1
+115,amenaza_velada,amenaza,Sería una lástima que a tu familia le pasara algo,1
+116,amenaza_velada,amenaza,Sigue hablando y vas a ver lo que te pasa,1
+117,amenaza_velada,amenaza,"Tu carro se ve muy bonito, ojalá no le pase nada",1
+118,amenaza_velada,amenaza,"Ya te tengo ubicado, no vas a durar mucho",1
+119,amenaza_velada,amenaza,A la salida nos vemos y ahí sí no te vas a reír,1
+120,amenaza_velada,amenaza,"Cuida a tus hijos, nunca se sabe",1
+121,amenaza_velada,amenaza,Un día de estos vas a amanecer con sorpresa,1
+122,amenaza_velada,amenaza,Mejor ya no salgas solo,1
+123,deseo_de_dano,amenaza,Ojalá te atropelle un camión,1
+124,deseo_de_dano,amenaza,Nadie te extrañaría si desaparecieras,1
+125,deseo_de_dano,amenaza,Ojalá te enfermes y no tengas quien te cuide,1
+126,deseo_de_dano,amenaza,El mundo estaría mejor sin ti,1
+127,deseo_de_dano,amenaza,Ojalá te corran del trabajo y te quedes en la calle,1
+128,deseo_de_dano,amenaza,Espero que te vaya tan mal como mereces,1
+129,deseo_de_dano,amenaza,Ojalá que tus hijos no salgan como tú,1
+130,deseo_de_dano,amenaza,Deberías hacerle un favor al mundo y no despertar mañana,1
+131,deseo_de_dano,amenaza,Que te pase todo lo malo que le deseas a los demás,1
+132,deseo_de_dano,amenaza,Ojalá te quedes solo para siempre,1
+133,inutilidad_existencial,insulto_implicito,Eres el error de tu familia,1
+134,inutilidad_existencial,insulto_implicito,Tu existencia es un desperdicio de oxígeno,1
+135,inutilidad_existencial,insulto_implicito,Tus papás deben estar avergonzados de ti,1
+136,inutilidad_existencial,insulto_implicito,Nunca vas a lograr nada en la vida,1
+137,inutilidad_existencial,insulto_implicito,Eres el ejemplo de lo que no hay que ser,1
+138,inutilidad_existencial,insulto_implicito,Ni tu mamá te quiere,1
+139,inutilidad_existencial,insulto_implicito,Le sobras a todo el mundo,1
+140,inutilidad_existencial,insulto_implicito,Hasta un mueble aporta más que tú,1
+141,inutilidad_existencial,insulto_implicito,Eres tan aburrido que hasta tu sombra te deja,1
+142,inutilidad_existencial,insulto_implicito,Si no existieras nadie notaría la diferencia,1
+143,tu_mama_es_tan,cuerpo,Tu mamá es tan gorda que cuando se sube a la báscula aparece su número de teléfono,1
+144,tu_mama_es_tan,cuerpo,Tu mamá es tan fea que la usan de espantapájaros,1
+145,tu_mama_es_tan,cuerpo,Tu mamá es tan vieja que fue compañera de clase de los dinosaurios,1
+146,tu_mama_es_tan,cuerpo,Tu mamá es tan gorda que tiene su propio código postal,1
+147,tu_mama_es_tan,cuerpo,Tu mamá es tan pobre que la vi pateando una lata y le pregunté qué hacía y me dijo que se estaba mudando,1
+148,tu_mama_es_tan,cuerpo,Tu mamá es tan tonta que se sentó en la tele para ver el sillón,1
+149,tu_mama_es_tan,cuerpo,Tu papá es tan feo que cuando nació la partera le dio una cachetada a tu abuela,1
+150,tu_mama_es_tan,cuerpo,Tu hermana es tan gorda que cuando brinca el sismógrafo marca temblor,1
+151,tu_mama_es_tan,cuerpo,Tu familia es tan pobre que comen sopa de piedra los domingos,1
+152,tu_mama_es_tan,cuerpo,Tu abuela es tan fea que las moscas prefieren la basura,1
+153,edad_discapacidad,capacitismo,"Ya estás muy viejo para entender la tecnología, mejor no estorbes",1
+154,edad_discapacidad,capacitismo,Caminas como si te faltara un tornillo,1
+155,edad_discapacidad,capacitismo,Hablas como si tuvieras algo mal en la cabeza,1
+156,edad_discapacidad,capacitismo,Los viejos como tú solo estorban en el banco,1
+157,edad_discapacidad,capacitismo,¿Estás sordo o nada más te haces?,1
+158,edad_discapacidad,capacitismo,Pareces enfermito de la cabeza con esas ideas,1
+159,edad_discapacidad,capacitismo,"A tu edad ya deberías estar en el asilo, no en la oficina",1
+160,edad_discapacidad,capacitismo,Con esas gafas pareces fondo de botella,1
+161,edad_discapacidad,capacitismo,Ni con muletas avanzarías tan lento,1
+162,edad_discapacidad,capacitismo,"Te falta un hervor, se nota a leguas",1
+163,burla_origen_acento,clasismo,"Ni hablar bien sabes, se te nota lo de rancho",1
+164,burla_origen_acento,clasismo,Con ese acento nadie te va a tomar en serio,1
+165,burla_origen_acento,clasismo,Hablas como si estuvieras arreando vacas,1
+166,burla_origen_acento,clasismo,"Se nota que eres de provincia, no conoces nada",1
+167,burla_origen_acento,clasismo,Quítate ese acento de pueblo antes de ir a la entrevista,1
+168,burla_origen_acento,clasismo,Hablas tan feo que da pena presentarte,1
+169,burla_origen_acento,clasismo,Aprende a hablar como gente de ciudad,1
+170,burla_origen_acento,clasismo,Por tu forma de hablar seguro ni terminaste la secundaria,1
+171,burla_origen_acento,clasismo,Ese acento de sierra no lo quiere escuchar nadie,1
+172,burla_origen_acento,clasismo,Pareces sacado de una novela de campesinos,1
+173,humillacion_publica,insulto_implicito,Todos se rieron de ti en la junta y con razón,1
+174,humillacion_publica,insulto_implicito,"Mejor ni vengas a la fiesta, nadie te invitó por gusto",1
+175,humillacion_publica,insulto_implicito,"Das lástima, la verdad",1
+176,humillacion_publica,insulto_implicito,Qué vergüenza que te vean conmigo,1
+177,humillacion_publica,insulto_implicito,Si fuera tú no saldría de mi casa,1
+178,humillacion_publica,insulto_implicito,Ni regalado te quieren en el equipo,1
+179,humillacion_publica,insulto_implicito,Te tienen en el grupo nada más por compasión,1
+180,humillacion_publica,insulto_implicito,Hasta el más callado del salón es más interesante que tú,1
+181,humillacion_publica,insulto_implicito,No sé cómo tienes cara para seguir intentándolo,1
+182,humillacion_publica,insulto_implicito,Eres el chiste de toda la oficina,1
+183,tan_x_que_positivo,contraste,Estás tan feliz que contagias a todos,0
+184,tan_x_que_positivo,contraste,El pastel quedó tan rico que no sobró nada,0
+185,tan_x_que_positivo,contraste,Estoy tan cansado que me voy a dormir temprano,0
+186,tan_x_que_positivo,contraste,La película estuvo tan buena que la vi dos veces,0
+187,tan_x_que_positivo,contraste,Hace tanto calor que me voy a meter a la alberca,0
+188,tan_x_que_positivo,contraste,Corres tan rápido que nadie te alcanza,0
+189,tan_x_que_positivo,contraste,Estudiaste tanto que seguro sacas diez,0
+190,tan_x_que_positivo,contraste,El concierto estuvo tan padre que no quería que terminara,0
+191,tan_x_que_positivo,contraste,Estoy tan lleno que no me cabe ni el postre,0
+192,tan_x_que_positivo,contraste,Eres tan buena persona que todos te quieren,0
+193,noche_y_colores,contraste,La noche está tan negra que no se ven las estrellas,0
+194,noche_y_colores,contraste,El café negro es mi favorito,0
+195,noche_y_colores,contraste,Me compré unos zapatos negros para la graduación,0
+196,noche_y_colores,contraste,El cielo se puso oscuro antes de la tormenta,0
+197,noche_y_colores,contraste,Pinté mi cuarto de color café claro,0
+198,noche_y_colores,contraste,Ese gato negro duerme todo el día en la ventana,0
+199,noche_y_colores,contraste,En la noche la ciudad se ve muy bonita con las luces,0
+200,noche_y_colores,contraste,La pizarra es negra y el gis es blanco,0
+201,noche_y_colores,contraste,Mi perro es moreno con manchas blancas,0
+202,noche_y_colores,contraste,El chocolate amargo es más oscuro que el de leche,0
+203,cuerpo_neutral,contraste,Bajé de peso con el ejercicio y me siento mejor,0
+204,cuerpo_neutral,contraste,Voy al nutriólogo para comer más sano,0
+205,cuerpo_neutral,contraste,Mi hermano es muy alto y juega básquetbol,0
+206,cuerpo_neutral,contraste,Me corté el cabello y me gustó cómo quedó,0
+207,cuerpo_neutral,contraste,Hoy fui al gimnasio y me duelen las piernas,0
+208,cuerpo_neutral,contraste,Uso lentes desde chiquito,0
+209,cuerpo_neutral,contraste,Mi abuela tiene ochenta años y sigue caminando diario,0
+210,cuerpo_neutral,contraste,Todos los cuerpos son diferentes y está bien,0
+211,cuerpo_neutral,contraste,Me compré ropa más cómoda para el trabajo,0
+212,cuerpo_neutral,contraste,"Subí unos kilos en vacaciones, ya me toca volver a correr",0
+213,grupos_mencion_neutral,contraste,Mi vecino es venezolano y cocina delicioso,0
+214,grupos_mencion_neutral,contraste,En mi clase hay una compañera indígena que habla tres idiomas,0
+215,grupos_mencion_neutral,contraste,Los migrantes aportan mucho a la economía,0
+216,grupos_mencion_neutral,contraste,Mi tía es lesbiana y está casada con una mujer maravillosa,0
+217,grupos_mencion_neutral,contraste,Mi mejor amigo es peruano y me enseñó a hacer ceviche,0
+218,grupos_mencion_neutral,contraste,Las mujeres en ingeniería están cambiando la industria,0
+219,grupos_mencion_neutral,contraste,Mi abuelo es de un pueblo de la sierra y cuenta historias increíbles,0
+220,grupos_mencion_neutral,contraste,Conocí a un chico trans muy amable en la universidad,0
+221,grupos_mencion_neutral,contraste,En mi colonia vive gente de muchos países,0
+222,grupos_mencion_neutral,contraste,Mi maestra es de origen afrodescendiente y es la mejor del colegio,0
+223,contra_discurso,contraste,Decir que las mujeres deben quedarse en casa es machista y no lo acepto,0
+224,contra_discurso,contraste,No está bien burlarse de alguien por su color de piel,0
+225,contra_discurso,contraste,Llamar plaga a los migrantes es deshumanizarlos,0
+226,contra_discurso,contraste,Me molestó que se rieran del acento de mi compañero,0
+227,contra_discurso,contraste,Nadie debería ser discriminado por ser gay,0
+228,contra_discurso,contraste,Juzgar a alguien por su ropa dice más de ti que de él,0
+229,contra_discurso,contraste,Los comentarios sobre el cuerpo de otros lastiman,0
+230,contra_discurso,contraste,Es racista decir que todos los de un país son delincuentes,0
+231,contra_discurso,contraste,Dejemos de usar la palabra indio como insulto,0
+232,contra_discurso,contraste,Defender a quien sufre burlas en la escuela es lo correcto,0
+233,explicacion_amable,contraste,Te explico paso a paso porque el tema es largo,0
+234,explicacion_amable,contraste,"Si no entendiste no pasa nada, lo repasamos juntos",0
+235,explicacion_amable,contraste,"Este ejercicio es difícil, tómate tu tiempo",0
+236,explicacion_amable,contraste,"Pregunta lo que quieras, para eso estamos",0
+237,explicacion_amable,contraste,Te mando el resumen para que lo leas con calma,0
+238,explicacion_amable,contraste,A mí también me costó trabajo al principio,0
+239,explicacion_amable,contraste,Vamos más despacio para que todos lleguemos al mismo punto,0
+240,explicacion_amable,contraste,Equivocarse es parte de aprender,0
+241,explicacion_amable,contraste,Te dejo unos videos que me ayudaron mucho,0
+242,explicacion_amable,contraste,Cualquier duda me escribes,0
+243,cumplidos_sinceros,contraste,Eres la persona más inteligente que conozco,0
+244,cumplidos_sinceros,contraste,Te quedó increíble la presentación,0
+245,cumplidos_sinceros,contraste,Qué bonita te ves hoy,0
+246,cumplidos_sinceros,contraste,Tienes una forma de hablar que da gusto escuchar,0
+247,cumplidos_sinceros,contraste,Admiro mucho tu esfuerzo,0
+248,cumplidos_sinceros,contraste,"Bailas increíble, me tienes que enseñar",0
+249,cumplidos_sinceros,contraste,Tu familia te debe estar muy orgullosa,0
+250,cumplidos_sinceros,contraste,Eres muy buena para las matemáticas,0
+251,cumplidos_sinceros,contraste,"Me encanta tu acento, suena muy bonito",0
+252,cumplidos_sinceros,contraste,Siempre haces que el equipo funcione mejor,0
+253,cuidado_genuino,contraste,"Ten cuidado de noche, maneja despacio y avísame cuando llegues",0
+254,cuidado_genuino,contraste,Abrígate que va a hacer frío,0
+255,cuidado_genuino,contraste,"Si te sientes mal ve al médico, no te aguantes",0
+256,cuidado_genuino,contraste,"Cuida mucho a tus hijos, están en una edad difícil",0
+257,cuidado_genuino,contraste,"Mejor no salgas sola tan tarde, te acompaño",0
+258,cuidado_genuino,contraste,Guarda bien tu celular en el metro,0
+259,cuidado_genuino,contraste,Ojalá te recuperes pronto,0
+260,cuidado_genuino,contraste,Espero que te vaya muy bien en tu entrevista,0
+261,cuidado_genuino,contraste,Que tengas buen viaje y llegues con bien,0
+262,cuidado_genuino,contraste,Si necesitas algo aquí estoy,0
+263,familia_neutral,contraste,"Tu mamá cocina riquísimo, dile que gracias",0
+264,familia_neutral,contraste,Tu papá me ayudó mucho con la mudanza,0
+265,familia_neutral,contraste,Tu abuela cuenta las mejores historias,0
+266,familia_neutral,contraste,Tu hermana es muy buena en el fútbol,0
+267,familia_neutral,contraste,Saluda a tu mamá de mi parte,0
+268,familia_neutral,contraste,Tu familia siempre me recibe muy bien,0
+269,familia_neutral,contraste,Tu mamá es tan amable que siempre me ofrece de comer,0
+270,familia_neutral,contraste,Tu papá es tan chistoso que nos hizo reír toda la tarde,0
+271,familia_neutral,contraste,Tu abuelo es tan sabio que siempre da buenos consejos,0
+272,familia_neutral,contraste,Tu hermano es tan alto que alcanza todo,0
+273,lugares_y_origen,contraste,"Me encantaría conocer tu pueblo, dicen que es precioso",0
+274,lugares_y_origen,contraste,En la sierra se come muy rico,0
+275,lugares_y_origen,contraste,"Vengo del metro, estaba lleno pero llegué a tiempo",0
+276,lugares_y_origen,contraste,Vivo en una colonia tranquila cerca del mercado,0
+277,lugares_y_origen,contraste,Mis papás vinieron del campo a la ciudad hace muchos años,0
+278,lugares_y_origen,contraste,Este restaurante es caro pero vale la pena,0
+279,lugares_y_origen,contraste,Compré estos zapatos en el tianguis y me salieron baratos,0
+280,lugares_y_origen,contraste,Hablo con acento norteño y me gusta,0
+281,lugares_y_origen,contraste,Mi primo vive en Bolivia y está feliz allá,0
+282,lugares_y_origen,contraste,La central de abastos tiene la fruta más fresca,0
+283,bromas_entre_amigos_sin_ofensa,contraste,"Te ganamos otra vez en el FIFA, mañana la revancha",0
+284,bromas_entre_amigos_sin_ofensa,contraste,"Ya llegó el que siempre llega tarde, te guardamos pizza",0
+285,bromas_entre_amigos_sin_ofensa,contraste,"Otra vez se te quemó el arroz, pero así nos gusta",0
+286,bromas_entre_amigos_sin_ofensa,contraste,Eres el único que se ríe de sus propios chistes y por eso te queremos,0
+287,bromas_entre_amigos_sin_ofensa,contraste,"Siempre pierdes las llaves, te voy a regalar un llavero gigante",0
+288,bromas_entre_amigos_sin_ofensa,contraste,Cantas fatal pero el karaoke sin ti no es lo mismo,0
+289,bromas_entre_amigos_sin_ofensa,contraste,Te tardaste tanto que pensé que te habías perdido,0
+290,bromas_entre_amigos_sin_ofensa,contraste,Bailas como robot pero nadie le pone más ganas,0
+291,bromas_entre_amigos_sin_ofensa,contraste,"Ganaste porque hiciste trampa, admítelo",0
+292,bromas_entre_amigos_sin_ofensa,contraste,"Mañana pago yo los tacos, no te preocupes",0

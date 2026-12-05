@@ -1,12 +1,12 @@
 """
-Punto de entrada único del clasificador Ofensivo / No Ofensivo (es + en).
+Punto de entrada único del clasificador Ofensivo / No Ofensivo (español de Latinoamérica).
 
-    python Ofensivo_o_NoOfensivo.py descargar          -> baja las 4 fuentes desde Hugging Face
-    python Ofensivo_o_NoOfensivo.py preparar           -> limpia, une y arma train/val/test + codeswitch
+    python Ofensivo_o_NoOfensivo.py descargar          -> baja las 5 fuentes públicas
+    python Ofensivo_o_NoOfensivo.py preparar           -> limpia, une y arma train/val/test + prueba de sentido
     python Ofensivo_o_NoOfensivo.py entrenar-base      -> baseline TF-IDF + Regresión Logística (con K-Fold)
-    python Ofensivo_o_NoOfensivo.py entrenar           -> afina XLM-RoBERTa sobre los datos preparados
+    python Ofensivo_o_NoOfensivo.py entrenar           -> entrena la red Embedding + BiLSTM (CPU)
     python Ofensivo_o_NoOfensivo.py entrenar-categorias -> detectores de racismo/clasismo/etc.
-    python Ofensivo_o_NoOfensivo.py evaluar            -> compara baseline vs. Transformer vs. ensamble
+    python Ofensivo_o_NoOfensivo.py evaluar            -> compara baseline vs. red BiLSTM vs. ensamble
     python Ofensivo_o_NoOfensivo.py votar --texto "..."       -> clasifica con el ensamble por votación
     python Ofensivo_o_NoOfensivo.py predecir --texto "..." [--explicar]
 """
@@ -67,14 +67,14 @@ def comando_predecir(args_restantes):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Clasificador Ofensivo / No Ofensivo (español + inglés).")
+    parser = argparse.ArgumentParser(description="Clasificador Ofensivo / No Ofensivo (español de Latinoamérica).")
     subparsers = parser.add_subparsers(dest="comando", required=True)
-    subparsers.add_parser("descargar", help="Descarga las fuentes desde Hugging Face.")
-    subparsers.add_parser("preparar", help="Limpia, une y arma los conjuntos (+ code-switching).")
+    subparsers.add_parser("descargar", help="Descarga las fuentes públicas.")
+    subparsers.add_parser("preparar", help="Limpia, une y arma los conjuntos (+ prueba de sentido).")
     subparsers.add_parser("entrenar-base", help="Entrena el baseline TF-IDF + Regresión Logística (con K-Fold).")
-    subparsers.add_parser("entrenar", help="Afina XLM-RoBERTa sobre los datos preparados.")
+    subparsers.add_parser("entrenar", help="Entrena la red Embedding + BiLSTM.")
     subparsers.add_parser("entrenar-categorias", help="Entrena los detectores de racismo/clasismo/etc.")
-    subparsers.add_parser("evaluar", help="Compara baseline vs. Transformer vs. ensamble (incluye code-switching).")
+    subparsers.add_parser("evaluar", help="Compara baseline vs. red BiLSTM vs. ensamble.")
     subparsers.add_parser("votar", help="Clasifica una frase con el ensamble por votación.")
     subparsers.add_parser("predecir", help="Clasifica una frase como ofensiva o no ofensiva.")
 

@@ -4,7 +4,6 @@ __pycache__/
 .ipynb_checkpoints/
 data/crudos/
 data/procesados/entrenamiento.tsv
-salidas/modelo_xlmr/
-salidas/checkpoints_temporales/
+salidas/modelo_bilstm/
 salidas/baseline_tfidf_logreg.joblib
 salidas/detectores_categoria.joblib

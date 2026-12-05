@@ -1,38 +1,37 @@
 """
-Junta las fuentes de data/crudos/, limpia, y arma train/val/test en
-data/procesados/, más un set aparte de frases mixtas (code-switching
-español/inglés) para medir -- nunca para entrenar -- qué tan bien generaliza
-el modelo a modismos y mezcla de idiomas.
+Junta las fuentes de data/crudos/ y los datos propios del equipo, limpia, y
+arma los conjuntos en data/procesados/.
 
 Requiere haber corrido antes: python descargar_datos.py
 
     python preparar_datos.py
 
-Resultado (data/procesados/):
-    entrenamiento.tsv      texto, idioma, ofensivo, fuente
-    validacion.tsv         igual esquema
-    prueba.tsv             igual esquema
-    prueba_codeswitch.tsv  frases mixtas es+en, NUNCA vistas en entrenamiento
+Resultado (data/procesados/), columnas texto, ofensivo, fuente:
+    entrenamiento.tsv    tuits (80%) + frases de sentido (70% de los grupos) + oraciones de los léxicos
+    validacion.tsv       tuits (10%)
+    prueba.tsv           tuits (10%)
+    prueba_sentido.tsv   frases de sentido (30% de los grupos, NUNCA vistos en entrenamiento):
+                         mide si la red entiende ofensas sin groserías, no solo palabras
 """
 
 import csv
 import html
-import random
 import unicodedata
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
 import config
+import lexico
+
+COLUMNAS = ["texto", "ofensivo", "fuente"]
 
 
 def normalizar(texto):
-    # Davidson (inglés) trae tuits crudos con entidades HTML sin decodificar
-    # (ej. "&amp;", "&#128514;" en vez de "&" y el emoji real) -- sin esto,
-    # el modelo vería esas entidades como texto literal en vez del símbolo.
+    # Algunos tuits traen entidades HTML sin decodificar ("&amp;", "&#128514;").
     texto = html.unescape(str(texto))
     texto = unicodedata.normalize("NFC", texto)
-    return " ".join(texto.split())  # colapsa espacios/saltos de línea repetidos
+    return " ".join(texto.split())
 
 
 def cargar_crudos():
@@ -48,106 +47,103 @@ def cargar_crudos():
 def limpiar(df):
     df = df.copy()
     df["texto"] = df["texto"].map(normalizar)
-
     n_palabras = df["texto"].str.split().str.len()
     df = df[(n_palabras >= config.MIN_PALABRAS) & (n_palabras <= config.MAX_PALABRAS)]
 
-    df = df[df["texto"].str.len() > 0]
-
-    # Si el mismo texto exacto aparece con etiquetas distintas en fuentes
-    # distintas (pasa poco, pero pasa), se descarta por ambiguo en vez de
-    # quedarse con una de las dos al azar.
+    # El mismo texto con etiquetas distintas se descarta por ambiguo.
     conteos = df.groupby("texto")["ofensivo"].nunique()
-    textos_ambiguos = set(conteos[conteos > 1].index)
-    df = df[~df["texto"].isin(textos_ambiguos)]
-
+    df = df[~df["texto"].isin(set(conteos[conteos > 1].index))]
     return df.drop_duplicates(subset="texto").reset_index(drop=True)
 
 
-def particionar(df, semilla):
-    """Train/val/test estratificado por (idioma, ofensivo), para que ningún
-    idioma ni ninguna clase quede en desventaja en val/test."""
-    estrato = df["idioma"] + "_" + df["ofensivo"].astype(str)
-    train, resto = train_test_split(
-        df, test_size=config.PROPORCION_VAL + config.PROPORCION_TEST,
-        stratify=estrato, random_state=semilla,
-    )
-    estrato_resto = resto["idioma"] + "_" + resto["ofensivo"].astype(str)
-    proporcion_test_en_resto = config.PROPORCION_TEST / (config.PROPORCION_VAL + config.PROPORCION_TEST)
-    val, test = train_test_split(
-        resto, test_size=proporcion_test_en_resto,
-        stratify=estrato_resto, random_state=semilla,
-    )
-    return train.reset_index(drop=True), val.reset_index(drop=True), test.reset_index(drop=True)
+def particionar_tuits(df):
+    """80/10/10 estratificado por fuente + etiqueta, para que ninguna fuente
+    ni ninguna clase quede en desventaja en validación/prueba."""
+    estrato = df["fuente"] + "_" + df["ofensivo"].astype(str)
+    train, resto = train_test_split(df, test_size=config.PROPORCION_VAL + config.PROPORCION_TEST,
+                                    stratify=estrato, random_state=config.SEMILLA)
+    estrato_resto = resto["fuente"] + "_" + resto["ofensivo"].astype(str)
+    val, test = train_test_split(resto, test_size=config.PROPORCION_TEST / (config.PROPORCION_VAL + config.PROPORCION_TEST),
+                                 stratify=estrato_resto, random_state=config.SEMILLA)
+    return train, val, test
 
 
-def generar_codeswitch(df, n, semilla):
-    """Concatena una frase en español con una en inglés (con un conector al
-    azar) para simular code-switching. La frase resultante es ofensiva si
-    CUALQUIERA de las dos mitades lo era -- igual que una persona real
-    insertaría una grosería/modismo en un idioma dentro de una frase del
-    otro. Se arma a partir de df (train O prueba, nunca mezclando ambos)."""
-    aleatorio = random.Random(semilla)
-    es = df[df["idioma"] == "es"].reset_index(drop=True)
-    en = df[df["idioma"] == "en"].reset_index(drop=True)
+def frases_de_sentido(crudos):
+    """HateCheck + ofensas_implicitas.csv, con una columna 'grupo' (plantilla
+    o patrón): todas las frases de un mismo grupo caen juntas en
+    entrenamiento o en prueba."""
+    hc = crudos[crudos["fuente"] == "hatecheck"].copy()
+    hc = hc[~hc["extra_functionality"].isin(config.FUNCIONALIDADES_EXCLUIDAS_HATECHECK)]
+    # Las frases originales no tienen ref_templ_id (llega como "None"/"nan").
+    sin_referencia = hc["extra_ref_templ_id"].isin(["", "None", "nan"])
+    plantilla = hc["extra_ref_templ_id"].where(~sin_referencia, hc["extra_templ_id"])
+    hc["grupo"] = "hc_" + plantilla.astype(str).str.replace(r"\.0$", "", regex=True)
 
-    filas = []
-    for _ in range(n):
-        fila_es = es.iloc[aleatorio.randrange(len(es))]
-        fila_en = en.iloc[aleatorio.randrange(len(en))]
-        conector = aleatorio.choice(config.CONECTORES)
-        if aleatorio.random() < 0.5:
-            texto = f"{fila_es.texto}{conector}{fila_en.texto}"
-        else:
-            texto = f"{fila_en.texto}{conector}{fila_es.texto}"
-        filas.append({
-            "texto": texto,
-            "idioma": "mixto",
-            "ofensivo": max(fila_es.ofensivo, fila_en.ofensivo),
-            "fuente": "sintetico_codeswitch",
-        })
-    return pd.DataFrame(filas)
+    propias = pd.read_csv(config.RUTA_OFENSAS_IMPLICITAS, keep_default_na=False)
+    propias = propias.assign(fuente="ofensas_implicitas", grupo="oi_" + propias["patron"])
+    return pd.concat([hc[COLUMNAS + ["grupo"]], propias[COLUMNAS + ["grupo"]]], ignore_index=True)
+
+
+def particionar_por_grupos(df):
+    """Aparta grupos completos, en orden aleatorio, hasta juntar
+    PROPORCION_PRUEBA_SENTIDO de las FILAS. (GroupShuffleSplit aparta ese
+    porcentaje de los grupos sin mirar su tamaño, y en HateCheck hay
+    plantillas con muchas más frases que otras.)"""
+    tamanos = df.groupby("grupo").size().sample(frac=1, random_state=config.SEMILLA)
+    meta, acumulado, grupos_prueba = config.PROPORCION_PRUEBA_SENTIDO * len(df), 0, set()
+    for grupo, n in tamanos.items():
+        if acumulado >= meta:
+            break
+        grupos_prueba.add(grupo)
+        acumulado += n
+    es_prueba = df["grupo"].isin(grupos_prueba)
+    return df[~es_prueba], df[es_prueba]
 
 
 def _guardar_tsv(df, ruta):
-    df.to_csv(ruta, sep="\t", index=False, quoting=csv.QUOTE_NONE, escapechar="\\")
+    df[COLUMNAS].to_csv(ruta, sep="\t", index=False, quoting=csv.QUOTE_NONE, escapechar="\\")
 
 
 def main():
     print("Cargando fuentes crudas...")
-    df = cargar_crudos()
-    print(f"  {len(df):,} filas crudas de {df['fuente'].nunique()} fuentes")
+    crudos = cargar_crudos()
+    print(f"  {len(crudos):,} filas de {crudos['fuente'].nunique()} fuentes")
 
-    print("Limpiando (normalización, longitud, duplicados, ambigüedades)...")
-    df = limpiar(df)
-    print(f"  {len(df):,} filas después de limpiar")
-    print(df.groupby(["idioma", "ofensivo"]).size().to_string())
+    tuits = limpiar(crudos[crudos["fuente"].map(lambda f: config.FUENTES[f]["rol"]) == "tuits"])
+    print(f"Tuits después de limpiar: {len(tuits):,}")
+    print(tuits.groupby(["fuente", "ofensivo"]).size().to_string())
+    train, val, test = particionar_tuits(tuits)
 
-    print("Particionando en train/val/test (estratificado por idioma+etiqueta)...")
-    train, val, test = particionar(df, config.SEMILLA)
-    print(f"  train={len(train):,}  val={len(val):,}  test={len(test):,}")
+    sentido = frases_de_sentido(crudos)
+    sentido["texto"] = sentido["texto"].map(normalizar)
+    sentido = sentido.drop_duplicates(subset="texto")
+    sentido_train, sentido_test = particionar_por_grupos(sentido)
+    print(f"Frases de sentido: {len(sentido):,} ({sentido['grupo'].nunique()} grupos) -> "
+          f"{len(sentido_train):,} a entrenamiento, {len(sentido_test):,} a prueba_sentido "
+          f"({sentido_test['grupo'].nunique()} grupos que el entrenamiento nunca ve)")
 
-    print(f"Generando {config.N_CODESWITCH_ENTRENAMIENTO:,} frases mixtas de entrenamiento "
-          f"(a partir de train)...")
-    mixtas_train = generar_codeswitch(train, config.N_CODESWITCH_ENTRENAMIENTO, config.SEMILLA)
-    train = pd.concat([train, mixtas_train], ignore_index=True).sample(frac=1, random_state=config.SEMILLA)
+    oraciones_lexico = lexico.generar_oraciones_entrenamiento()
+    oraciones_lexico["texto"] = oraciones_lexico["texto"].map(normalizar)
+    textos_evaluacion = set(val["texto"]) | set(test["texto"]) | set(sentido_test["texto"])
+    oraciones_lexico = oraciones_lexico[~oraciones_lexico["texto"].isin(textos_evaluacion)]
+    print(f"Oraciones de los léxicos de jerga: {len(oraciones_lexico):,} "
+          f"({oraciones_lexico['ofensivo'].mean():.0%} ofensivas), solo a entrenamiento")
 
-    print(f"Generando {config.N_CODESWITCH_PRUEBA:,} frases mixtas de prueba "
-          f"(a partir de test, NUNCA entrenamiento)...")
-    prueba_codeswitch = generar_codeswitch(test, config.N_CODESWITCH_PRUEBA, config.SEMILLA + 1)
+    sentido_repetido = pd.concat([sentido_train[COLUMNAS]] * config.REPETICIONES_SENTIDO_ENTRENAMIENTO)
+    entrenamiento = pd.concat([train[COLUMNAS], sentido_repetido, oraciones_lexico[COLUMNAS]],
+                              ignore_index=True).sample(frac=1, random_state=config.SEMILLA)
 
     config.RUTA_PROCESADOS.mkdir(parents=True, exist_ok=True)
-    _guardar_tsv(train, config.RUTA_PROCESADOS / "entrenamiento.tsv")
+    _guardar_tsv(entrenamiento, config.RUTA_PROCESADOS / "entrenamiento.tsv")
     _guardar_tsv(val, config.RUTA_PROCESADOS / "validacion.tsv")
     _guardar_tsv(test, config.RUTA_PROCESADOS / "prueba.tsv")
-    _guardar_tsv(prueba_codeswitch, config.RUTA_PROCESADOS / "prueba_codeswitch.tsv")
+    _guardar_tsv(sentido_test, config.RUTA_PROCESADOS / "prueba_sentido.tsv")
 
     print(f"\nOK: conjuntos en {config.RUTA_PROCESADOS}")
-    print(f"  entrenamiento.tsv      {len(train):,} filas "
-          f"(incluye {len(mixtas_train):,} mixtas sintéticas)")
-    print(f"  validacion.tsv         {len(val):,} filas")
-    print(f"  prueba.tsv             {len(test):,} filas")
-    print(f"  prueba_codeswitch.tsv  {len(prueba_codeswitch):,} filas (solo para evaluar)")
+    print(f"  entrenamiento.tsv    {len(entrenamiento):,} filas ({entrenamiento['ofensivo'].mean():.0%} ofensivas)")
+    print(f"  validacion.tsv       {len(val):,} filas")
+    print(f"  prueba.tsv           {len(test):,} filas")
+    print(f"  prueba_sentido.tsv   {len(sentido_test):,} filas")
 
 
 if __name__ == "__main__":

@@ -1,13 +1,12 @@
 """
 Entrena un baseline rápido (TF-IDF + Regresión Logística) sobre
 entrenamiento.tsv, para tener una referencia barata en CPU antes de gastar
-tiempo de GPU en el Transformer -- mismo espíritu que Clasificadores.py al
+tiempo en la red BiLSTM -- mismo espíritu que Clasificadores.py al
 comparar varios modelos de sklearn.
 
 Antes de entrenar el final, hace K-Fold (config.K_FOLDS_BASELINE) sobre el
 valor de C de la Regresión Logística -- misma técnica de la práctica de
-Validacion del curso, aquí barata porque es CPU. Esto no se hace sobre el
-Transformer (ver config.py, sección VALIDACIÓN).
+Validacion del curso, aquí barata porque el baseline entrena en segundos.
 
 Requiere: python preparar_datos.py
 

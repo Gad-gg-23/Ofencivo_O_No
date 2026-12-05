@@ -1,16 +1,15 @@
 """
-Configuración central del clasificador Ofensivo / No Ofensivo (español + inglés).
+Configuración central del clasificador Ofensivo / No Ofensivo.
 
-Un solo lugar con rutas, fuentes de datos, modelo e hiperparámetros, para que
-descargar_datos.py, preparar_datos.py, entrenar.py/entrenar_baseline.py y
-evaluar.py no se desincronicen.
+Un solo lugar con rutas, fuentes de datos, la red y sus hiperparámetros, para
+que descargar_datos.py, preparar_datos.py, los entrenamientos y evaluar.py no
+se desincronicen.
 
-La idea de la práctica: entra una frase u oración (en español, en inglés, o
-mezclando ambos con modismos/code-switching) y el modelo dice si es ofensiva
-(groserías, insultos, racismo, clasismo, etc.) o no. Se combina un dataset de
-odio político argentino (que ya etiqueta racismo/clasismo explícitamente), un
-corpus de insultos juveniles en español, y dos corpus de lenguaje ofensivo en
-inglés, para que el modelo generalice a ambos idiomas y no solo a un dominio.
+La idea de la práctica: entra una frase en español de Latinoamérica (de
+México hacia el sur: México, Centroamérica, Caribe, Sudamérica) y la red dice
+si es ofensiva -- no solo por groserías, también por el SENTIDO de la frase
+("eres tan negro como la noche" no tiene ninguna grosería y sí ofende). El
+modelo principal es una red sencilla (Embedding + BiLSTM), sin Transformers.
 """
 
 from pathlib import Path
@@ -22,147 +21,153 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 
 RUTA_DATOS = RAIZ / "data"
-RUTA_CRUDOS = RUTA_DATOS / "crudos"          # una tabla unificada por fuente, tal cual se bajó de HF
+RUTA_CRUDOS = RUTA_DATOS / "crudos"          # una tabla unificada por fuente, tal cual se bajó
 RUTA_PROCESADOS = RUTA_DATOS / "procesados"  # train/val/test ya limpios y unidos
 
 RUTA_SALIDAS = RAIZ / "salidas"
 
+# Datos armados por el equipo (van en Git):
+RUTAS_LEXICON = [
+    RAIZ / "lexicon" / "jerga_mexicana.csv",   # modismos de México
+    RAIZ / "lexicon" / "jerga_regional.csv",   # Argentina, Chile, Colombia, Perú, Caribe, Centroamérica...
+]
+RUTA_OFENSAS_IMPLICITAS = RAIZ / "frases" / "ofensas_implicitas.csv"  # ofensas sin groserías + contrastes
+
 # =========================================================
-# FUENTES DE DATOS (Hugging Face Datasets)
+# FUENTES DE DATOS (todas públicas, sin login)
 # =========================================================
-# Cada fuente trae su propio esquema de columnas y etiquetas; aquí se dice
-# cómo leerlas para que descargar_datos.py las deje todas en el mismo
-# formato: texto, idioma, ofensivo (0/1), fuente.
+# Solo español de Latinoamérica. Cada fuente trae su propio esquema; aquí se
+# dice cómo leerlas para que descargar_datos.py las deje todas igual:
+# texto, ofensivo (0/1), fuente, split_original (+ columnas extra_*).
 #
-# - Si la columna de la etiqueta es de tipo ClassLabel, se convierte el
-#   entero a su nombre (ds.features[columna].int2str(valor)) ANTES de buscar
-#   en mapa_label -- así el mapeo no depende de qué entero le tocó a cada
-#   clase en esa versión del dataset, solo del nombre.
-# - Si no es ClassLabel (texto plano, ej. OffendES), se usa el valor tal cual.
+# - "repo": dataset de Hugging Face. "url": archivo directo (HaSCoSVa).
+# - Si la etiqueta es ClassLabel se convierte a su nombre antes de mapear; si
+#   no, se usa su valor como texto (por eso las llaves son siempre strings).
+# - "filtro": {columna: valor} para quedarse solo con esas filas.
+# - "rol": "tuits" -> partición normal 80/10/10; "sentido" -> frases de
+#   prueba agrupadas por plantilla, se reparten por grupo completo (ver
+#   preparar_datos.py) para que la prueba mida si la red generaliza a
+#   construcciones que nunca vio, no si memorizó la plantilla.
 FUENTES = {
     "piuba_odio": {
-        # Comentarios de Twitter en respuesta a noticias argentinas (Clarín,
-        # Infobae, La Nación, Perfil, Crónica) durante la pandemia. Es la
-        # ÚNICA fuente que ya etiqueta explícitamente RACISM y CLASS
-        # (clasismo) además de HATEFUL, justo lo que pide la práctica.
+        # Respuestas en Twitter a noticias de medios argentinos (pandemia).
+        # Trae además RACISM, CLASS, etc. -- alimentan los detectores de
+        # categoría del ensamble.
         "repo": "piuba-bigdata/contextualized_hate_speech",
         "config": None,
-        "idioma": "es",
+        "pais": "Argentina",
         "columna_texto": "text",
         "columna_label": "HATEFUL",
         "mapa_label": {"Not Hateful": 0, "Hateful": 1},
-        "gated": False,
         "splits": ["train", "dev", "test"],
-        "cita": "Pérez et al., 2023, IEEE Access (arXiv:2210.00465)",
-        # Columnas de categoría (NO/YES), aparte del binario HATEFUL de arriba.
-        # Se guardan tal cual en crudos/piuba_odio.csv para entrenar los
-        # detectores de categoría (ver CATEGORIAS más abajo) -- no entran al
-        # esquema unificado de preparar_datos.py, que solo usa 'ofensivo'.
+        "rol": "tuits",
         "columnas_extra": ["RACISM", "CLASS", "WOMEN", "LGBTI", "POLITICS", "DISABLED", "APPEARANCE", "CRIMINAL"],
+        "cita": "Pérez et al., 2023, IEEE Access (arXiv:2210.00465)",
     },
-    "offendes": {
-        # Comentarios de jóvenes influencers en Twitter/Instagram/YouTube
-        # (MeOffendES, IberLEF 2021). Más centrado en insultos y groserías
-        # personales que en odio político -- complementa a piuba_odio.
-        # GATED: hay que aceptar las condiciones en la página de HF antes de
-        # poder descargarlo (ver GUIA_EQUIPO.md).
-        "repo": "SINAI/OffendES",
+    "ecuhate": {
+        # Tuits de usuarios geolocalizados en Ecuador (Costa y Sierra).
+        "repo": "style-es-anon/EcuHate-es",
         "config": None,
-        "idioma": "es",
-        "columna_texto": "comment",
-        "columna_label": "label",
-        # NO = ni ofensivo ni grosero, NOE = no ofensivo pero con groserías,
-        # OFP = ofensivo contra una persona, OFG = ofensivo contra un grupo.
-        "mapa_label": {"NO": 0, "NOE": 0, "OFP": 1, "OFG": 1},
-        "gated": True,
-        "splits": ["train", "validation", "test"],
-        "cita": "Plaza-del-Arco et al., 2021, RANLP",
-        # La etiqueta original (NO/NOE/OFP/OFG) se guarda aparte de 'ofensivo'
-        # porque OFP (ofende a una persona específica) es justo la señal que
-        # usa el detector de categoría "insulto_personal" (ver CATEGORIAS).
-        "columnas_extra": ["label"],
-    },
-    "tweet_eval_offensive": {
-        # OffensEval 2019 (SemEval Task 6): tuits en inglés, ya binario.
-        "repo": "cardiffnlp/tweet_eval",
-        "config": "offensive",
-        "idioma": "en",
+        "pais": "Ecuador",
         "columna_texto": "text",
         "columna_label": "label",
-        "mapa_label": {"non-offensive": 0, "offensive": 1},
-        "gated": False,
-        "splits": ["train", "validation", "test"],
-        "cita": "Zampieri et al., 2019, SemEval",
-    },
-    "davidson": {
-        # Tuits en inglés con 3 clases; se colapsan a binario: tanto "hate
-        # speech" como "offensive language" cuentan como ofensivo.
-        "repo": "tdavidson/hate_speech_offensive",
-        "config": None,
-        "idioma": "en",
-        "columna_texto": "tweet",
-        "columna_label": "class",
-        "mapa_label": {"hate speech": 1, "offensive language": 1, "neither": 0},
-        "gated": False,
+        "mapa_label": {"NO": 0, "YES": 1},
         "splits": ["train"],
-        "cita": "Davidson et al., 2017, ICWSM",
+        "rol": "tuits",
+        "cita": "EcuHate-es, Universidad de Guayaquil (proyecto FCI-036-2023), CC-BY-4.0",
+    },
+    "hascosva": {
+        # Tuits sobre inmigrantes con la variante del español anotada; se
+        # usa SOLO la parte latinoamericana (la europea queda fuera).
+        "url": "https://gitlab.inria.fr/counter/HaSCoSVa/-/raw/main/dataset/hascosva_2022_anonymized.tsv",
+        "separador": "\t",
+        "pais": "Latinoamérica (varios)",
+        "columna_texto": "text",
+        "columna_label": "label",
+        "mapa_label": {"0": 0, "1": 1},
+        "filtro": {"variation": "latam"},
+        "rol": "tuits",
+        "cita": "Castillo-López et al., 2023, VarDial@EACL, CC-BY-SA-4.0",
+    },
+    "acoso_twitter": {
+        # Tuits con acoso / sin acoso (hackathon SomosNLP 2022, mayoría de Perú).
+        "repo": "somosnlp-hackathon-2022/Dataset-Acoso-Twitter-Es",
+        "config": None,
+        "pais": "Perú",
+        "columna_texto": "text",
+        "columna_label": "task1",
+        "mapa_label": {"noAcoso": 0, "acoso": 1},
+        "splits": ["train"],
+        "rol": "tuits",
+        "cita": "SomosNLP Hackathon 2022",
+    },
+    "hatecheck": {
+        # Frases de prueba diseñadas por lingüistas: desprecio implícito,
+        # deshumanización, negaciones, amenazas, y sus contrastes NO
+        # ofensivos (citar un insulto para criticarlo, mencionar un grupo de
+        # forma positiva, groserías que no ofenden a nadie...). Es la mejor
+        # fuente pública para "ofensa por el sentido de la frase".
+        "repo": "Paul/hatecheck-spanish",
+        "config": None,
+        "pais": "General (español neutro)",
+        "columna_texto": "test_case",
+        "columna_label": "label_gold",
+        "mapa_label": {"non-hateful": 0, "hateful": 1},
+        "splits": ["test"],
+        "rol": "sentido",
+        # ref_templ_id: las variantes con faltas de ortografía (spell_*)
+        # apuntan a la plantilla original; se agrupa por ella para que una
+        # variante de una frase de prueba no se cuele al entrenamiento.
+        "columnas_extra": ["functionality", "templ_id", "ref_templ_id"],
+        "cita": "Röttger et al., 2022, Multilingual HateCheck (arXiv:2206.09917), CC-BY-4.0",
     },
 }
 
+# En HateCheck, los casos target_*_nh insultan a una persona o a un grupo NO
+# protegido ("eres un idiota", "los banqueros son lo peor") y por eso están
+# etiquetados como "no odio". Para ESTA práctica eso sí es ofensivo, así que
+# se excluyen en vez de enseñarle a la red lo contrario.
+FUNCIONALIDADES_EXCLUIDAS_HATECHECK = {"target_obj_nh", "target_indiv_nh", "target_group_nh"}
+
 # =========================================================
-# DETECTORES DE CATEGORÍA (entrenar_categorias.py)
+# LIMPIEZA Y PARTICIÓN (preparar_datos.py)
 # =========================================================
-# Modelos chicos (TF-IDF + Regresión Logística, uno por categoría) que
-# responden una pregunta más específica que "¿es ofensivo?": ¿esta frase es
-# racista/clasista/etc.? Cada uno se entrena SOLO con las filas de la fuente
-# que trae esa etiqueta -- nunca se le asigna 0 a una fuente que simplemente
-# no anotó esa categoría (ej. no sabemos si un tuit de davidson es clasista
-# solo porque esa fuente no lo etiquetó; asumir que no lo es metería ruido
-# justo en la categoría que queremos detectar bien).
+
+SEMILLA = 42
+
+MIN_PALABRAS = 2
+MAX_PALABRAS = 100
+
+PROPORCION_VAL = 0.10
+PROPORCION_TEST = 0.10  # el resto (0.80) es entrenamiento
+# De las fuentes de "sentido" (HateCheck + ofensas_implicitas.csv) se aparta
+# este porcentaje de GRUPOS completos (plantillas/patrones) para
+# prueba_sentido.tsv; el resto va a entrenamiento.
+PROPORCION_PRUEBA_SENTIDO = 0.30
+# Las frases de sentido de entrenamiento se repiten este número de veces. En
+# piuba_odio (casi 55k tuits) palabras como "gays", "negros" o "indígenas"
+# aparecen casi siempre en frases de odio, y sin esto la red aprende que
+# MENCIONAR un grupo ya es ofensivo ("Respetemos a los trans" -> ofensivo).
+# Las ~2k frases de contraste de HateCheck y ofensas_implicitas.csv son las
+# que le enseñan lo contrario, y sin repetirlas se pierden entre tantos tuits.
+REPETICIONES_SENTIDO_ENTRENAMIENTO = 5
+
+# =========================================================
+# LÉXICOS DE JERGA (lexico.py)
+# =========================================================
+# Ninguna fuente real trae modismos mexicanos ("naco") ni la mayoría de los
+# regionales ("gonorrea", "flaite", "pelotudo"...), así que la red no los
+# conocería. lexico.py convierte los CSV de lexicon/ en ORACIONES de
+# entrenamiento (nunca de prueba), no en una regla de "si contiene la palabra
+# es ofensivo":
+#   - depende_del_contexto=no -> solo ejemplos ofensivos;
+#   - depende_del_contexto=si -> un ejemplo ofensivo y uno amistoso, para
+#     que la red aprenda a decidir por el resto de la frase;
+#   - categoría ninguna_no_ofensivo ("chido", "che", "parce") -> solo
+#     ejemplos NO ofensivos, para bajar falsos positivos con jerga normal.
 #
-# "valores_positivos": qué valor(es) de esa columna cuentan como 1.
-CATEGORIAS = {
-    "racismo": {"fuente": "piuba_odio", "columna_extra": "RACISM", "valores_positivos": {"YES"}},
-    "clasismo": {"fuente": "piuba_odio", "columna_extra": "CLASS", "valores_positivos": {"YES"}},
-    "odio_mujeres": {"fuente": "piuba_odio", "columna_extra": "WOMEN", "valores_positivos": {"YES"}},
-    "odio_lgbti": {"fuente": "piuba_odio", "columna_extra": "LGBTI", "valores_positivos": {"YES"}},
-    "odio_politico": {"fuente": "piuba_odio", "columna_extra": "POLITICS", "valores_positivos": {"YES"}},
-    "odio_discapacidad": {"fuente": "piuba_odio", "columna_extra": "DISABLED", "valores_positivos": {"YES"}},
-    "odio_apariencia": {"fuente": "piuba_odio", "columna_extra": "APPEARANCE", "valores_positivos": {"YES"}},
-    "odio_delincuencia": {"fuente": "piuba_odio", "columna_extra": "CRIMINAL", "valores_positivos": {"YES"}},
-    # OFP = OffendES: ofende a una persona específica (insulto/grosería
-    # directa), distinto de los 8 de arriba que son odio hacia un grupo.
-    "insulto_personal": {"fuente": "offendes", "columna_extra": "label", "valores_positivos": {"OFP"}},
-}
-
-RUTA_DETECTORES_CATEGORIA = RUTA_SALIDAS / "detectores_categoria.joblib"
-# 0.65, no 0.5: las categorías con pocos positivos reales (odio_mujeres,
-# odio_lgbti, odio_politico, odio_discapacidad -- unos cientos sobre ~38k
-# ejemplos) con class_weight="balanced" tienden a encender varias a la vez
-# ante CUALQUIER frase fuera de su dominio de entrenamiento (piuba_odio es
-# de Twitter argentino), no solo ante frases realmente de esa categoría.
-# Subir el umbral no lo arregla del todo (ver GUIA_EQUIPO.md), pero reduce
-# el ruido cruzado sin tocar el veredicto final del ensamble (que solo
-# necesita que ALGÚN detector encienda para contar 1 voto).
-UMBRAL_CATEGORIA = 0.65
-
-# =========================================================
-# LÉXICO DE MODISMOS MEXICANOS (lexicon.py)
-# =========================================================
-# piuba_odio es de Twitter argentino y OffendES de redes juveniles en
-# español general -- ninguna de las dos trae modismos mexicanos de clasismo
-# (ej. "naco") o racismo (ej. "indio", "prieto"), así que el vocabulario de
-# esos detectores simplemente no los conoce. lexicon.py arma, a partir de
-# lexicon/jerga_mexicana.csv (armado a mano por el equipo), EJEMPLOS DE
-# ENTRENAMIENTO sintéticos adicionales -- no una regla de "si contiene la
-# palabra es ofensivo" aparte, que inflaría falsos positivos en palabras
-# ambiguas como "wey" o "naco" (ver columna depende_del_contexto).
-RUTA_LEXICON = RAIZ / "lexicon" / "jerga_mexicana.csv"
-
-# La columna categoria_principal/categoria_secundaria del CSV no usa los
-# mismos nombres que CATEGORIAS de arriba; este mapeo traduce entre ambos.
-# "vulgaridad" no tiene categoría equivalente (nunca aparece como principal
-# en el CSV, solo como secundaria) y se ignora a propósito.
+# La columna categoria_principal/categoria_secundaria de los CSV no usa los
+# mismos nombres que CATEGORIAS; este mapeo traduce entre ambos.
 MAPA_CATEGORIAS_LEXICON = {
     "clasismo": "clasismo",
     "racismo": "racismo",
@@ -172,104 +177,81 @@ MAPA_CATEGORIAS_LEXICON = {
     "capacitismo": "odio_discapacidad",
     "insulto_personal": "insulto_personal",
 }
-
-# Filas con categoria_principal/secundaria == NINGUNA_NO_OFENSIVA se omiten
-# del entrenamiento por completo (palabras como "wey", "chido", "no mames"
-# que NO son ofensivas) -- se quedan en el CSV solo como referencia del
-# equipo, nunca como ejemplo de ninguna clase.
 NINGUNA_NO_OFENSIVA_LEXICON = "ninguna_no_ofensivo"
+MAX_EJEMPLOS_LEXICON_POR_CATEGORIA = 400  # solo para los detectores de categoría
 
-MAX_EJEMPLOS_LEXICON_POR_CATEGORIA = 400  # tope para que no domine sobre los datos reales
+# =========================================================
+# RED PRINCIPAL: Embedding + BiLSTM (red.py, entrenar.py)
+# =========================================================
+# Sencilla a propósito: cada palabra se vuelve un vector (Embedding), una LSTM
+# bidireccional lee la frase en orden en ambos sentidos -- por eso puede
+# distinguir "eres tan inteligente que..." de "eres tan feo que..." aunque
+# compartan casi todas las palabras --, y una capa densa decide. Entrena en
+# CPU en minutos; no hace falta GPU ni Colab.
+RUTA_MODELO_DIR = RUTA_SALIDAS / "modelo_bilstm"
+RUTA_HISTORICO_CSV = RUTA_SALIDAS / "historico_entrenamiento.csv"
+
+TAMANO_VOCABULARIO = 30_000  # palabras más frecuentes; el resto se vuelve <unk>
+FRECUENCIA_MINIMA = 2
+MAX_TOKENS = 60
+
+DIM_EMBEDDING = 128
+DIM_OCULTA = 128
+DROPOUT = 0.3
+
+EPOCAS = 8
+PACIENCIA = 2  # épocas sin mejorar el F1 de validación antes de parar
+TAMANO_LOTE = 128
+TASA_APRENDIZAJE = 1e-3
+
+ETIQUETAS = {0: "no_ofensivo", 1: "ofensivo"}
+
+# =========================================================
+# BASELINE: TF-IDF + Regresión Logística (entrenar_baseline.py)
+# =========================================================
+RUTA_BASELINE = RUTA_SALIDAS / "baseline_tfidf_logreg.joblib"
+BASELINE_MAX_FEATURES = 50_000
+BASELINE_NGRAMA = (1, 2)
+
+# =========================================================
+# DETECTORES DE CATEGORÍA (entrenar_categorias.py)
+# =========================================================
+# TF-IDF + Regresión Logística, uno por categoría. Cada uno usa solo la
+# fuente que trae esa etiqueta (fuente=None -> solo el léxico): nunca se le
+# asigna 0 a una fuente que no anotó esa categoría.
+CATEGORIAS = {
+    "racismo": {"fuente": "piuba_odio", "columna_extra": "RACISM", "valores_positivos": {"YES"}},
+    "clasismo": {"fuente": "piuba_odio", "columna_extra": "CLASS", "valores_positivos": {"YES"}},
+    "odio_mujeres": {"fuente": "piuba_odio", "columna_extra": "WOMEN", "valores_positivos": {"YES"}},
+    "odio_lgbti": {"fuente": "piuba_odio", "columna_extra": "LGBTI", "valores_positivos": {"YES"}},
+    "odio_politico": {"fuente": "piuba_odio", "columna_extra": "POLITICS", "valores_positivos": {"YES"}},
+    "odio_discapacidad": {"fuente": "piuba_odio", "columna_extra": "DISABLED", "valores_positivos": {"YES"}},
+    "odio_apariencia": {"fuente": "piuba_odio", "columna_extra": "APPEARANCE", "valores_positivos": {"YES"}},
+    "odio_delincuencia": {"fuente": "piuba_odio", "columna_extra": "CRIMINAL", "valores_positivos": {"YES"}},
+    "insulto_personal": {"fuente": None},
+}
+
+RUTA_DETECTORES_CATEGORIA = RUTA_SALIDAS / "detectores_categoria.joblib"
+# 0.65 y no 0.5: las categorías con pocos positivos reales tienden a encender
+# varias a la vez ante frases fuera de su dominio (piuba_odio es argentino).
+UMBRAL_CATEGORIA = 0.65
 
 # =========================================================
 # ENSAMBLE POR VOTACIÓN (votar.py)
 # =========================================================
-# 3 votantes, cada uno con su propia manera de decidir "ofensivo":
-#   1. baseline general (TF-IDF + Regresión Logística, entrenar_baseline.py)
-#   2. Transformer general (XLM-RoBERTa afinado, entrenar.py)
-#   3. "comité de categorías": vota ofensivo si CUALQUIER detector de
-#      CATEGORIAS se activa (racismo, clasismo, insulto personal, etc.) --
-#      cuenta como UN solo voto, no uno por categoría, para no sesgar la
-#      votación a favor de "ofensivo" solo por tener muchos detectores.
-# Mayoría simple: ofensivo si al menos 2 de los 3 votan ofensivo.
+# 3 votantes: baseline + BiLSTM + "comité de categorías" (vota ofensivo si
+# CUALQUIER detector de categoría se activa; cuenta como UN voto).
 VOTOS_MINIMOS_OFENSIVO = 2
 
 # =========================================================
 # VALIDACIÓN (entrenar_baseline.py, evaluar.py)
 # =========================================================
-# K-Fold en el baseline (barato en CPU) para elegir el mejor C de la
-# Regresión Logística con una estimación más confiable que un solo split --
-# misma técnica que la práctica de Validacion del curso. NO se hace K-Fold
-# sobre el Transformer: con ~125k ejemplos un split bien estratificado ya es
-# estable, y repetir el afinamiento K veces en GPU gastaría de más las horas
-# gratis de Colab para una ganancia marginal.
 K_FOLDS_BASELINE = 5
 VALORES_C_BASELINE = [0.1, 1.0, 10.0]
 RUTA_BASELINE_CV_CSV = RUTA_SALIDAS / "baseline_cv_resultados.csv"
 
-# Bootstrap sobre las predicciones del test (no reentrena nada) para dar un
-# intervalo de confianza a Accuracy/F1 en vez de un solo número suelto --
-# la otra técnica de Validacion que sí es barata para el Transformer.
 N_BOOTSTRAP = 1000
 CONFIANZA_BOOTSTRAP = 0.95
-
-# =========================================================
-# LIMPIEZA Y PARTICIÓN (preparar_datos.py)
-# =========================================================
-
-SEMILLA = 42
-
-MIN_PALABRAS = 2     # frases de 1 palabra casi no dan contexto para decidir
-MAX_PALABRAS = 100    # tuits/comentarios largos atípicos, probablemente ruido
-
-PROPORCION_VAL = 0.10
-PROPORCION_TEST = 0.10  # el resto (0.80) es entrenamiento
-
-# -- Code-switching sintético (frases que mezclan español e inglés) --
-# Ningún dataset público trae oraciones mixtas etiquetadas, así que se
-# generan concatenando una frase en español con una en inglés (ya
-# etiquetadas por separado) con un conector al azar. La frase resultante es
-# ofensiva si CUALQUIERA de las dos mitades lo era.
-CONECTORES = [" y ", " pero ", ", and ", ", but ", " porque ", " aunque ", ", so ", " aka "]
-
-N_CODESWITCH_ENTRENAMIENTO = 6000  # se agregan a train, para que el modelo aprenda el patrón
-N_CODESWITCH_PRUEBA = 800          # set aparte, SOLO para medir (nunca se entrena con esto)
-
-# =========================================================
-# MODELO PRINCIPAL: Transformer multilingüe preentrenado
-# =========================================================
-# XLM-RoBERTa comparte vocabulario de subpalabras entre ~100 idiomas, por
-# eso generaliza razonablemente bien a frases que mezclan español e inglés
-# (code-switching) sin necesitar un modelo por idioma. Misma idea de
-# transfer learning que ya se usó con MobileNetV2 (Frutas_Verduras/Comida) y
-# M2M100 (Traductor): no se entrena desde cero, se afina.
-MODELO_BASE = "xlm-roberta-base"
-MAX_TOKENS = 128
-
-ETIQUETAS = {0: "no_ofensivo", 1: "ofensivo"}
-
-RUTA_MODELO_DIR = RUTA_SALIDAS / "modelo_xlmr"  # NO va a Git (~1.1 GB)
-RUTA_HISTORICO_CSV = RUTA_SALIDAS / "historico_entrenamiento.csv"
-
-# Repo de Hugging Face donde se comparte el modelo ya afinado (pesa más que
-# el límite de 100 MB de GitHub). Mismo patrón que Traductor.
-HF_REPO_MODELO = "GadiGG/ofensivo-no-ofensivo-escom"
-
-EPOCAS = 3
-TAMANO_LOTE = 16
-ACUMULACION_GRADIENTE = 2  # lote efectivo = 32
-TASA_APRENDIZAJE = 2e-5
-PASOS_CALENTAMIENTO = 500
-
-# =========================================================
-# BASELINE: TF-IDF + Regresión Logística (entrenar_baseline.py)
-# =========================================================
-# Referencia rápida en CPU para justificar que el Transformer vale la
-# inversión de tiempo de GPU -- mismo espíritu que Clasificadores.py al
-# comparar varios modelos de sklearn.
-RUTA_BASELINE = RUTA_SALIDAS / "baseline_tfidf_logreg.joblib"
-BASELINE_MAX_FEATURES = 50_000
-BASELINE_NGRAMA = (1, 2)
 
 # =========================================================
 # EVALUACIÓN (evaluar.py)
