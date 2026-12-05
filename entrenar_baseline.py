@@ -1,7 +1,7 @@
 """
 Entrena un baseline rápido (TF-IDF + Regresión Logística) sobre
 entrenamiento.tsv, para tener una referencia barata en CPU antes de gastar
-tiempo en la red BiLSTM -- mismo espíritu que Clasificadores.py al
+tiempo en la red CNN -- mismo espíritu que Clasificadores.py al
 comparar varios modelos de sklearn.
 
 Antes de entrenar el final, hace K-Fold (config.K_FOLDS_BASELINE) sobre el

@@ -9,7 +9,8 @@ La idea de la práctica: entra una frase en español de Latinoamérica (de
 México hacia el sur: México, Centroamérica, Caribe, Sudamérica) y la red dice
 si es ofensiva -- no solo por groserías, también por el SENTIDO de la frase
 ("eres tan negro como la noche" no tiene ninguna grosería y sí ofende). El
-modelo principal es una red sencilla (Embedding + BiLSTM), sin Transformers.
+modelo principal es una red sencilla (CNN-1D en Keras con embeddings de
+fastText), sin Transformers.
 """
 
 from pathlib import Path
@@ -181,27 +182,47 @@ NINGUNA_NO_OFENSIVA_LEXICON = "ninguna_no_ofensivo"
 MAX_EJEMPLOS_LEXICON_POR_CATEGORIA = 400  # solo para los detectores de categoría
 
 # =========================================================
-# RED PRINCIPAL: Embedding + BiLSTM (red.py, entrenar.py)
+# EMBEDDINGS PREENTRENADOS: fastText en español (preparar_embeddings.py)
 # =========================================================
-# Sencilla a propósito: cada palabra se vuelve un vector (Embedding), una LSTM
-# bidireccional lee la frase en orden en ambos sentidos -- por eso puede
-# distinguir "eres tan inteligente que..." de "eres tan feo que..." aunque
-# compartan casi todas las palabras --, y una capa densa decide. Entrena en
-# CPU en minutos; no hace falta GPU ni Colab.
-RUTA_MODELO_DIR = RUTA_SALIDAS / "modelo_bilstm"
+# Vectores de palabras que Facebook entrenó leyendo millones de páginas web en
+# español: palabras parecidas quedan cerca ("pueblo" ~ "rancho" ~ "provincia").
+# La red arranca sabiendo eso en vez de aprender cada palabra desde cero.
+# El .gz pesa ~1.3 GB y se baja UNA vez; de ahí se guarda solo el vocabulario
+# de nuestros datos (fasttext_filtrado.vec, unos MB).
+URL_FASTTEXT = "https://dl.fbaipublicfiles.com/fasttext/vectors-crawl/cc.es.300.vec.gz"
+RUTA_EMBEDDINGS_DIR = RUTA_DATOS / "embeddings"
+RUTA_FASTTEXT_GZ = RUTA_EMBEDDINGS_DIR / "cc.es.300.vec.gz"
+RUTA_FASTTEXT_FILTRADO = RUTA_EMBEDDINGS_DIR / "fasttext_filtrado.vec"
+EMBEDDINGS_ENTRENABLES = False  # congelados: conservan lo que fastText ya sabe
+
+# =========================================================
+# RED PRINCIPAL: CNN-1D en Keras (red.py, entrenar.py)
+# =========================================================
+# El mismo bloque de una CNN de imágenes, pero sobre palabras:
+#   Embedding(300, fastText) -> Conv1D + ReLU -> GlobalMaxPooling
+#   -> Dense + ReLU -> Dense(1, sigmoide)
+# Cada filtro (kernel) se desliza sobre ventanas de TAMANO_KERNEL palabras,
+# como el filtro de bordes sobre los píxeles, y aprende a reconocer un patrón
+# local ("tan gordo que", "pinche indio") en cualquier parte de la frase.
+# GlobalMaxPooling se queda con la respuesta más fuerte de cada filtro.
+# Entrena en CPU; no hace falta GPU ni Colab.
+RUTA_MODELO_DIR = RUTA_SALIDAS / "modelo_cnn"
 RUTA_HISTORICO_CSV = RUTA_SALIDAS / "historico_entrenamiento.csv"
+RUTA_CURVAS_PNG = RUTA_SALIDAS / "curvas_aprendizaje.png"
 
 TAMANO_VOCABULARIO = 30_000  # palabras más frecuentes; el resto se vuelve <unk>
 FRECUENCIA_MINIMA = 2
-MAX_TOKENS = 60
+MAX_TOKENS = 60              # las frases se rellenan/cortan a este largo
 
-DIM_EMBEDDING = 128
-DIM_OCULTA = 128
+DIM_EMBEDDING = 300          # el tamaño de los vectores de fastText
+FILTROS = 128
+TAMANO_KERNEL = 3            # cada filtro ve 3 palabras seguidas
+NEURONAS_DENSA = 64
 DROPOUT = 0.3
 
-EPOCAS = 8
-PACIENCIA = 2  # épocas sin mejorar el F1 de validación antes de parar
-TAMANO_LOTE = 128
+EPOCAS = 20
+PACIENCIA = 3  # EarlyStopping: épocas sin mejorar val_loss antes de parar
+TAMANO_LOTE = 64
 TASA_APRENDIZAJE = 1e-3
 
 ETIQUETAS = {0: "no_ofensivo", 1: "ofensivo"}
@@ -239,7 +260,7 @@ UMBRAL_CATEGORIA = 0.65
 # =========================================================
 # ENSAMBLE POR VOTACIÓN (votar.py)
 # =========================================================
-# 3 votantes: baseline + BiLSTM + "comité de categorías" (vota ofensivo si
+# 3 votantes: baseline + red CNN + "comité de categorías" (vota ofensivo si
 # CUALQUIER detector de categoría se activa; cuenta como UN voto).
 VOTOS_MINIMOS_OFENSIVO = 2
 

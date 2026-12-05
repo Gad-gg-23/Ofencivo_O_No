@@ -3,7 +3,8 @@ Ensamble por votación: 3 "votantes" independientes deciden si una frase es
 ofensiva, en vez de confiar en un solo modelo:
 
 1. Baseline (TF-IDF + Regresión Logística, entrenar_baseline.py): ve palabras sueltas.
-2. Red BiLSTM (entrenar.py): ve el orden y el sentido de la frase.
+2. Red CNN-1D (entrenar.py): reconoce patrones de varias palabras seguidas
+   y, con fastText, palabras parecidas a las que vio.
 3. Comité de categorías (entrenar_categorias.py): vota ofensivo si CUALQUIER
    detector (racismo, clasismo, insulto personal...) se activa; cuenta como
    UN solo voto, para no sesgar la votación por tener varios detectores.
@@ -71,7 +72,7 @@ def imprimir_votacion(texto):
     nombre = lambda voto: "ofensivo" if voto else "no_ofensivo"  # noqa: E731
     print(f"{etiqueta}  ({d['total_votos']}/3 votos del ensamble)")
     print(f"  baseline:          {nombre(d['votos']['baseline'])} (prob={d['prob_baseline']:.1%})")
-    print(f"  red BiLSTM:        {nombre(d['votos']['red'])} (prob={d['prob_red']:.1%})")
+    print(f"  red CNN:           {nombre(d['votos']['red'])} (prob={d['prob_red']:.1%})")
     print(f"  comité categorías: {nombre(d['votos']['comite_categorias'])} "
           f"(categorías activas: {', '.join(d['categorias_activas']) or 'ninguna'})")
 

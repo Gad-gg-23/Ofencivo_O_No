@@ -4,40 +4,47 @@ Repositorio: **[github.com/Gad-gg-23/Ofencivo_O_No](https://github.com/Gad-gg-23
 
 ## Qué hace, en una frase
 
-Entra una frase en español de Latinoamérica y una red neuronal sencilla (Embedding + BiLSTM)
-dice si es ofensiva, ya sea por groserías o por el sentido ("eres tan negro como la noche").
+Entra una frase en español de Latinoamérica y una red neuronal sencilla (una CNN-1D en Keras,
+como las de clase, pero sobre palabras) dice si es ofensiva, ya sea por groserías o por el
+sentido ("con esa cara de rancho nadie te va a contratar").
 
 ---
 
 ## Parte 1 — Correrlo en tu computadora
 
-No hace falta GPU, ni cuenta de Hugging Face, ni Colab. Desde la carpeta del proyecto:
+No hace falta GPU, ni cuenta de Hugging Face, ni Colab, ni TensorFlow (Keras corre sobre PyTorch).
+Desde la carpeta del proyecto:
 
 ```bash
 git pull
 pip install -r requirements.txt
 python descargar_datos.py        # 5 fuentes públicas, un par de minutos
 python preparar_datos.py         # ~1 minuto
+python preparar_embeddings.py    # fastText en español: baja ~1.3 GB UNA vez y lo filtra (varios minutos)
+python entrenar.py               # la CNN: ~30 s por época, se detiene sola (Early Stopping)
 python entrenar_baseline.py      # unos minutos (prueba 3 valores de C con 5-Fold)
 python entrenar_categorias.py    # segundos
-python entrenar.py               # la red: 20-30 min en CPU
 python evaluar.py                # compara baseline, red y ensamble
 ```
 
-Mientras corre `entrenar.py` es normal que el ventilador suene y la laptop se caliente: usa el
-CPU al 100% unos minutos, igual que un juego. Mejor conectada a la corriente y con programas
-pesados cerrados. Va imprimiendo cada época; si en 2 épocas seguidas no mejora, se detiene sola
-(parada temprana) y se queda con la mejor.
+- `preparar_embeddings.py`: si se corta la descarga, vuélvelo a correr y sigue donde se quedó. Al
+  terminar puedes borrar `data/embeddings/cc.es.300.vec.gz` (1.3 GB); lo único que se usa después
+  es `fasttext_filtrado.vec`.
+- `entrenar.py` usa el CPU al 100% unos minutos: es normal que suene el ventilador. Mejor con la
+  laptop conectada a la corriente. Al final guarda la gráfica `salidas/curvas_aprendizaje.png`.
 
 Para probar frases:
 
 ```bash
-python predecir.py --texto "eres tan negro como la noche"
+python predecir.py --texto "con esa cara de rancho nadie te va a contratar"
 python predecir.py --texto "qué onda parce, nos vemos" --explicar
-python votar.py --texto "ese pelotudo no sabe nada"
+python predecir.py --texto "ese pelotudo no sabe nada" --ensamble
 ```
 
-`--explicar` quita una palabra a la vez y muestra cuáles pesaron más en la decisión de la red.
+- Sin opciones: decide la CNN (el modelo principal).
+- `--ensamble`: votación baseline + CNN + comité de categorías; además dice **qué tipo** de
+  ofensa detectó (racismo, clasismo, insulto personal...).
+- `--explicar`: quita una palabra a la vez y muestra cuáles pesaron más en la decisión.
 
 **¿Prefieres no usar tu computadora?** Abre `colab/Ofensivo_Colab.ipynb` en Colab y dale
 `Ejecutar todas`. No necesita GPU ni login.
@@ -62,12 +69,26 @@ python votar.py --texto "ese pelotudo no sabe nada"
 
 ---
 
-## Parte 3 — Por qué una BiLSTM y no algo más simple
+## Parte 3 — La red, conectada con lo visto en clase
 
-Una bolsa de palabras (el baseline TF-IDF) solo ve qué palabras hay, no en qué orden. "Eres tan
-inteligente que..." y "eres tan feo que..." comparten casi todo. La BiLSTM lee la frase palabra por
-palabra en ambos sentidos, así que puede usar el contexto. Sigue siendo una red sencilla:
-3.6 millones de parámetros, entrenada desde cero en CPU.
+| En clase (imágenes) | En nuestro proyecto (texto) |
+|---|---|
+| Imagen = matriz de píxeles | Frase = fila de 60 palabras, cada una un vector de 300 números (fastText) |
+| Kernel 3×3 que se desliza sobre la imagen | Kernel de 3 palabras que se desliza sobre la frase (`Conv1D`) |
+| Mapa de características: dónde aparece un borde | Dónde aparece un patrón como "tan gordo que" |
+| ReLU | ReLU |
+| Pooling (máximo) | `GlobalMaxPooling1D`: la respuesta más fuerte de cada filtro |
+| Dense + sigmoide para clasificar | `Dense(64)` + ReLU → `Dense(1)` + sigmoide = P(ofensivo) |
+| Inicialización He / Glorot | He en las capas ReLU, Glorot en la salida |
+| `compile(adam, binary_crossentropy)` | Igual |
+| `EarlyStopping(restore_best_weights=True)` | Igual, con `patience=3` |
+| Curvas de entrenamiento vs. validación | `salidas/curvas_aprendizaje.png` |
+
+**fastText** (embeddings preentrenados): Facebook aprendió vectores para 2 millones de palabras en
+español leyendo páginas web, de modo que palabras parecidas quedan cerca. Ejemplos reales:
+"pelotudo" está junto a "boludo", y "naco" junto a "joto", "culero" y "wey". Esos vectores se
+dejan congelados. Así la red sabe desde el principio cosas que nuestros datos no le enseñan, y
+solo entrena 123 mil parámetros: los filtros y las capas densas.
 
 ---
 
@@ -75,7 +96,7 @@ palabra en ambos sentidos, así que puede usar el contexto. Sigue siendo una red
 
 - **5-Fold** en el baseline, para elegir el `C` de la Regresión Logística.
 - **Bootstrap** (1,000 remuestreos) en `evaluar.py`, para dar intervalo de confianza a Accuracy y F1.
-- **Parada temprana** y **umbral elegido en validación** para la red.
+- **Early Stopping** y **umbral elegido en validación** para la red.
 - **Prueba de sentido por grupos**: las frases de `prueba_sentido.tsv` son de plantillas y
   patrones que la red nunca vio en entrenamiento. Así se mide si entiende el sentido, no si
   memorizó la frase.
@@ -84,25 +105,25 @@ palabra en ambos sentidos, así que puede usar el contexto. Sigue siendo una red
 
 ## Parte 5 — Resultados y limitaciones (decirlo tal cual en la exposición)
 
-| | Baseline | Red BiLSTM | Ensamble |
-|---|---|---|---|
-| F1 en tuits reales | 0.606 | 0.625 | 0.627 |
-| Acierto en ofensas sin groserías | 95.7% | 88.5% | 95.6% |
-| Acierto en frases NO ofensivas que mencionan un grupo | 36.6% | **46.5%** | 31.4% |
+| | Baseline | BiLSTM (versión anterior) | **CNN + fastText** | Ensamble |
+|---|---|---|---|---|
+| F1 en tuits reales | 0.606 | 0.625 | 0.606 | 0.632 |
+| Acierto en ofensas sin groserías | 95.7% | 88.5% | 87.4% | 98.2% |
+| Acierto en frases NO ofensivas que mencionan un grupo | 36.6% | 46.5% | **66.2%** | 35.3% |
 
-- **Sesgo por mención de grupos**: la limitación principal. En los tuits de entrenamiento,
-  palabras como "gays", "negros" o "indígenas" aparecen casi siempre en frases de odio, así que
-  los modelos tienden a marcar como ofensiva cualquier frase que las mencione ("Respetemos a los
-  trans"). Repetir ×5 las frases de contraste en el entrenamiento subió el acierto de la red en
-  esas frases de 35% a 46.5%, pero no lo resuelve del todo.
-- **Groserías que no ofenden a nadie** ("prefiero comer mierda a hacer eso"): caso límite
-  conocido.
-- **Categorías específicas del comité** (mujeres, LGBTI, política, discapacidad): tienen pocos
-  ejemplos reales y a veces se encienden varias a la vez. No cambia el veredicto final (el comité
-  cuenta como un solo voto), pero tomen ese detalle como aproximado.
-- **El F1 de tuits (~0.62) es menor que el del Transformer de la versión anterior** (0.84), pero
+- **En tuits los tres empatan** (los intervalos de confianza se traslapan). La diferencia está en
+  no marcar como ofensiva una frase que solo menciona a un grupo ("mi compañera es indígena y es
+  la mejor de la clase"). Ahí la CNN con fastText casi duplica al baseline.
+- **Por qué la CNN es el modelo principal y no el ensamble**: en esas frases el baseline y el
+  comité marcan "ofensivo" casi siempre y le ganan la votación a la CNN 2 a 1. El ensamble sirve
+  para explicar qué tipo de ofensa es.
+- **Frases totalmente nuevas**: acierta en unas ("con esa cara de rancho nadie te va a
+  contratar") y falla en otras ("ojalá te quedes sin trabajo, inútil" le sale no ofensiva; "el
+  perro negro de mi vecino es muy juguetón" le sale ofensiva).
+- **Groserías que no ofenden a nadie** ("prefiero comer mierda a hacer eso"): caso límite conocido.
+- **El F1 de tuits (~0.61) es menor que el del Transformer de la primera versión** (0.84), pero
   ese número estaba inflado por los datasets en inglés, que son mucho más fáciles. En español,
-  el Transformer sacaba ~0.67.
+  el Transformer sacaba ~0.67, y el profesor pidió una red sencilla.
 
 ---
 
@@ -110,7 +131,9 @@ palabra en ambos sentidos, así que puede usar el contexto. Sigue siendo una red
 
 | Error | Solución |
 |---|---|
-| `Error descargando ...` / `Connection reset` | Corte de red con Hugging Face; vuelve a correr `descargar_datos.py` (o `--fuente <nombre>` para la que falló) |
-| `No hay red entrenada en .../modelo_bilstm` | Corre `python entrenar.py` |
-| `predecir.py` avisa que falta el baseline o los detectores | Corre `entrenar_baseline.py` y `entrenar_categorias.py` |
-| `Falta data/crudos/<fuente>.csv` | Corre `descargar_datos.py` antes de `preparar_datos.py` |
+| `Error descargando ...` / `Connection reset` | Corte de red; vuelve a correr `descargar_datos.py` (o `--fuente <nombre>`) |
+| La descarga de fastText se cortó | Vuelve a correr `preparar_embeddings.py`, continúa donde se quedó |
+| `Falta .../fasttext_filtrado.vec` | Corre `preparar_embeddings.py` (después de `preparar_datos.py`) |
+| `No module named 'tensorflow'` | Keras se importó sin pasar por `red.py`; importa `red` primero o define `KERAS_BACKEND=torch` |
+| `No hay red entrenada en .../modelo_cnn` | Corre `python entrenar.py` |
+| `--ensamble` dice que faltan componentes | Corre `entrenar_baseline.py` y `entrenar_categorias.py` |

@@ -1,5 +1,5 @@
 """
-Evalúa el baseline, la red BiLSTM y el ensamble por votación sobre:
+Evalúa el baseline, la red CNN y el ensamble por votación sobre:
 
 1. prueba.tsv: tuits reales de Argentina, Ecuador, Perú y LatAm, nunca vistos.
    Con intervalo de confianza bootstrap (config.N_BOOTSTRAP remuestreos)
@@ -73,7 +73,7 @@ def predictores():
         salida["baseline"] = lambda textos: baseline.predict(textos)
     if modelo is not None:
         m, vocab, umbral = modelo
-        salida["red_bilstm"] = lambda textos: (np.asarray(red.probabilidades(m, vocab, textos)) >= umbral).astype(int)
+        salida["red_cnn"] = lambda textos: (np.asarray(red.probabilidades(m, vocab, textos)) >= umbral).astype(int)
     if baseline is not None and modelo is not None and detectores:
         # Mismo criterio que votar.votar_texto(), pero vectorizado.
         def ensamble(textos):
@@ -102,8 +102,8 @@ def main():
         pred_prueba = predecir_fn(list(prueba["texto"]))
         filas += evaluar_modelo(nombre, pred_prueba, prueba, "prueba", con_bootstrap=True)
         filas += evaluar_modelo(nombre, predecir_fn(list(sentido["texto"])), sentido, "prueba_sentido")
-        if nombre in ("red_bilstm", "voto_ensamble"):
-            ruta = config.RUTA_MATRIZ_CONFUSION_CSV if nombre == "red_bilstm" else config.RUTA_MATRIZ_CONFUSION_ENSAMBLE_CSV
+        if nombre in ("red_cnn", "voto_ensamble"):
+            ruta = config.RUTA_MATRIZ_CONFUSION_CSV if nombre == "red_cnn" else config.RUTA_MATRIZ_CONFUSION_ENSAMBLE_CSV
             pd.DataFrame(confusion_matrix(prueba["ofensivo"], pred_prueba),
                          index=["real_no_ofensivo", "real_ofensivo"],
                          columns=["pred_no_ofensivo", "pred_ofensivo"]).to_csv(ruta)

@@ -1,29 +1,37 @@
 """
-La red principal: Embedding + BiLSTM, más todo lo que necesita para leer
-texto (tokenizador y vocabulario) y para guardarse/cargarse. Lo usan
-entrenar.py, evaluar.py, predecir.py y votar.py.
+La red principal: CNN-1D en Keras, más lo que necesita para leer texto
+(tokenizador y vocabulario) y para guardarse/cargarse. La usan entrenar.py,
+evaluar.py, predecir.py y votar.py.
 
-Arquitectura (sencilla a propósito):
+Es el bloque básico de una CNN (Convolución + ReLU + Pooling + Dense), con
+una sola diferencia respecto a las imágenes: en vez de una matriz de
+píxeles, la entrada es una fila de palabras, y cada palabra es un vector de
+300 números (fastText). El filtro se desliza sobre palabras en vez de píxeles.
 
-    frase -> tokens -> índices -> Embedding (cada palabra = vector de 128)
-          -> BiLSTM (lee la frase en orden, de izquierda a derecha y al revés)
-          -> max-pooling + promedio sobre las palabras
-          -> Dense(64) + ReLU -> Dense(1) -> sigmoide = P(ofensivo)
+    frase -> tokens -> índices (60, con relleno)
+          -> Embedding(300, fastText congelado)       cada palabra = vector
+          -> Conv1D(128 filtros, kernel 3) + ReLU      patrones de 3 palabras
+          -> GlobalMaxPooling1D                         la respuesta más fuerte de cada filtro
+          -> Dropout -> Dense(64) + ReLU -> Dropout
+          -> Dense(1) + sigmoide                        P(ofensivo)
 
-La BiLSTM es lo que le permite ir más allá de las palabras sueltas: "eres tan
-inteligente que..." y "eres tan feo que..." comparten casi todo, y lo que
-cambia el sentido es el orden y el contexto, que una bolsa de palabras no ve.
+Inicialización de pesos como en clase: He para las capas con ReLU, Glorot
+para la salida sigmoide.
 """
 
 import json
+import os
 import re
 import unicodedata
 from collections import Counter
 
-import torch
-import torch.nn as nn
+os.environ.setdefault("KERAS_BACKEND", "torch")  # Keras 3 sobre el PyTorch ya instalado, sin TensorFlow
 
-import config
+import keras  # noqa: E402
+import numpy as np  # noqa: E402
+from keras import layers  # noqa: E402
+
+import config  # noqa: E402
 
 PAD, UNK = "<pad>", "<unk>"
 
@@ -54,67 +62,74 @@ def construir_vocabulario(textos):
 
 
 def codificar(textos, vocabulario):
-    """Lista de textos -> (tensor de índices con relleno, tensor de longitudes)."""
+    """Lista de textos -> matriz (n, MAX_TOKENS) de índices, rellenada con 0."""
     unk = vocabulario[UNK]
-    secuencias = [[vocabulario.get(t, unk) for t in tokenizar(texto)] or [unk] for texto in textos]
-    largo = max(len(s) for s in secuencias)
-    indices = torch.zeros(len(secuencias), largo, dtype=torch.long)
-    for i, s in enumerate(secuencias):
-        indices[i, :len(s)] = torch.tensor(s)
-    return indices, torch.tensor([len(s) for s in secuencias])
+    matriz = np.zeros((len(textos), config.MAX_TOKENS), dtype="int32")
+    for i, texto in enumerate(textos):
+        indices = [vocabulario.get(t, unk) for t in tokenizar(texto)] or [unk]
+        matriz[i, :len(indices)] = indices
+    return matriz
 
 
-class RedBiLSTM(nn.Module):
-    def __init__(self, tamano_vocabulario):
-        super().__init__()
-        self.embedding = nn.Embedding(tamano_vocabulario, config.DIM_EMBEDDING, padding_idx=0)
-        self.lstm = nn.LSTM(config.DIM_EMBEDDING, config.DIM_OCULTA, batch_first=True, bidirectional=True)
-        self.dropout = nn.Dropout(config.DROPOUT)
-        self.densa = nn.Linear(4 * config.DIM_OCULTA, 64)
-        self.salida = nn.Linear(64, 1)
+def matriz_embeddings(vocabulario):
+    """Matriz (palabras, 300) con el vector de fastText de cada palabra del
+    vocabulario. Las que fastText no conoce quedan con un vector al azar
+    pequeño; el relleno, en ceros. Devuelve también cuántas encontró."""
+    rng = np.random.default_rng(config.SEMILLA)
+    matriz = rng.normal(0, 0.1, (len(vocabulario), config.DIM_EMBEDDING)).astype("float32")
+    matriz[vocabulario[PAD]] = 0
+    encontradas = 0
+    if not config.RUTA_FASTTEXT_FILTRADO.exists():
+        raise SystemExit(f"Falta {config.RUTA_FASTTEXT_FILTRADO}. Corre primero: python preparar_embeddings.py")
+    with open(config.RUTA_FASTTEXT_FILTRADO, encoding="utf-8") as f:
+        for linea in f:
+            partes = linea.rstrip().split(" ")
+            if partes[0] in vocabulario and len(partes) == config.DIM_EMBEDDING + 1:
+                matriz[vocabulario[partes[0]]] = np.asarray(partes[1:], dtype="float32")
+                encontradas += 1
+    return matriz, encontradas
 
-    def forward(self, indices, longitudes):
-        x = self.dropout(self.embedding(indices))
-        empaquetado = nn.utils.rnn.pack_padded_sequence(x, longitudes.cpu(), batch_first=True, enforce_sorted=False)
-        salida, _ = self.lstm(empaquetado)
-        salida, _ = nn.utils.rnn.pad_packed_sequence(salida, batch_first=True)
 
-        # Max y promedio solo sobre las palabras reales, no sobre el relleno.
-        mascara = (torch.arange(salida.size(1))[None, :] < longitudes[:, None]).unsqueeze(-1)
-        maximo = salida.masked_fill(~mascara, -1e4).max(dim=1).values
-        promedio = (salida * mascara).sum(dim=1) / longitudes[:, None]
-
-        oculta = torch.relu(self.densa(self.dropout(torch.cat([maximo, promedio], dim=1))))
-        return self.salida(self.dropout(oculta)).squeeze(-1)
+def construir_modelo(embeddings):
+    modelo = keras.Sequential([
+        keras.Input(shape=(config.MAX_TOKENS,), dtype="int32"),
+        layers.Embedding(embeddings.shape[0], config.DIM_EMBEDDING,
+                         embeddings_initializer=keras.initializers.Constant(embeddings),
+                         trainable=config.EMBEDDINGS_ENTRENABLES),
+        layers.Conv1D(config.FILTROS, config.TAMANO_KERNEL, padding="same",
+                      activation="relu", kernel_initializer="he_normal"),
+        layers.GlobalMaxPooling1D(),
+        layers.Dropout(config.DROPOUT),
+        layers.Dense(config.NEURONAS_DENSA, activation="relu", kernel_initializer="he_normal"),
+        layers.Dropout(config.DROPOUT),
+        layers.Dense(1, activation="sigmoid", kernel_initializer="glorot_uniform"),
+    ])
+    modelo.compile(optimizer=keras.optimizers.Adam(config.TASA_APRENDIZAJE),
+                   loss="binary_crossentropy",
+                   metrics=["accuracy", keras.metrics.Precision(name="precision"),
+                            keras.metrics.Recall(name="recall")])
+    return modelo
 
 
 def guardar(modelo, vocabulario, umbral):
     config.RUTA_MODELO_DIR.mkdir(parents=True, exist_ok=True)
-    torch.save(modelo.state_dict(), config.RUTA_MODELO_DIR / "modelo.pt")
+    modelo.save(config.RUTA_MODELO_DIR / "modelo.keras")
     (config.RUTA_MODELO_DIR / "vocabulario.json").write_text(json.dumps(vocabulario, ensure_ascii=False), encoding="utf-8")
     (config.RUTA_MODELO_DIR / "umbral.json").write_text(json.dumps({"umbral": umbral}), encoding="utf-8")
 
 
 def existe_modelo():
-    return (config.RUTA_MODELO_DIR / "modelo.pt").exists()
+    return (config.RUTA_MODELO_DIR / "modelo.keras").exists()
 
 
 def cargar():
-    """(modelo en modo evaluación, vocabulario, umbral de decisión)."""
+    """(modelo, vocabulario, umbral de decisión)."""
     if not existe_modelo():
         raise SystemExit(f"No hay red entrenada en {config.RUTA_MODELO_DIR}. Corre primero: python entrenar.py")
     vocabulario = json.loads((config.RUTA_MODELO_DIR / "vocabulario.json").read_text(encoding="utf-8"))
     umbral = json.loads((config.RUTA_MODELO_DIR / "umbral.json").read_text(encoding="utf-8"))["umbral"]
-    modelo = RedBiLSTM(len(vocabulario))
-    modelo.load_state_dict(torch.load(config.RUTA_MODELO_DIR / "modelo.pt", map_location="cpu"))
-    modelo.eval()
-    return modelo, vocabulario, umbral
+    return keras.models.load_model(config.RUTA_MODELO_DIR / "modelo.keras"), vocabulario, umbral
 
 
-@torch.inference_mode()
-def probabilidades(modelo, vocabulario, textos, tamano_lote=256):
-    probs = []
-    for i in range(0, len(textos), tamano_lote):
-        indices, longitudes = codificar(textos[i:i + tamano_lote], vocabulario)
-        probs.extend(torch.sigmoid(modelo(indices, longitudes)).tolist())
-    return probs
+def probabilidades(modelo, vocabulario, textos):
+    return modelo.predict(codificar(textos, vocabulario), batch_size=256, verbose=0).ravel().tolist()

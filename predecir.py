@@ -1,12 +1,15 @@
 """
-Clasifica una frase como ofensiva o no ofensiva.
+Clasifica una frase como ofensiva o no ofensiva con la red CNN, el modelo
+principal. Con --ensamble usa además la votación de votar.py (baseline + red
++ comité de categorías), que dice qué categorías se activaron.
 
-Si están entrenados el baseline, la red BiLSTM y los detectores de categoría,
-usa el ensamble por votación de votar.py. Si falta el baseline o los
-detectores, usa solo la red (y avisa).
+Por qué la red sola es la principal: en prueba_sentido.tsv acierta el 66%
+de las frases NO ofensivas que mencionan un grupo ("mi compañera es
+indígena..."), y el ensamble solo el 35% -- el baseline y el comité marcan
+"ofensivo" casi siempre y le ganan la votación 2 a 1.
 
     python predecir.py --texto "esta frase es una prueba"
-    python predecir.py --texto "esta frase es una prueba" --sin-ensamble   # solo la red
+    python predecir.py --texto "esta frase es una prueba" --ensamble
 
 Con --explicar, quita una palabra a la vez y mide cuánto cae la probabilidad
 de "ofensivo" según la red al quitarla (leave-one-out): las palabras con
@@ -56,20 +59,18 @@ def explicar(texto):
 def main():
     parser = argparse.ArgumentParser(description="Clasifica una frase como ofensiva o no ofensiva.")
     parser.add_argument("--texto", required=True)
-    parser.add_argument("--sin-ensamble", action="store_true", help="Usa solo la red BiLSTM.")
+    parser.add_argument("--ensamble", action="store_true",
+                        help="Usa la votación baseline + red + comité de categorías (votar.py).")
     parser.add_argument("--explicar", action="store_true",
                         help="Muestra qué palabras pesaron más en la decisión de la red (leave-one-out).")
     args = parser.parse_args()
 
-    usar_ensamble = False
-    if not args.sin_ensamble:
+    if args.ensamble:
         import votar
-        usar_ensamble = all(votar.componentes_disponibles().values())
-        if not usar_ensamble:
-            print("Aviso: falta el baseline o los detectores de categoría -- usando solo la red. "
-                  "Corre entrenar_baseline.py y entrenar_categorias.py para activar el ensamble.")
-
-    if usar_ensamble:
+        faltantes = [n for n, ok in votar.componentes_disponibles().items() if not ok]
+        if faltantes:
+            raise SystemExit(f"Faltan componentes del ensamble: {faltantes}. "
+                             f"Corre entrenar_baseline.py / entrenar_categorias.py según falte.")
         votar.imprimir_votacion(args.texto)
     else:
         etiqueta, prob = clasificar(args.texto)

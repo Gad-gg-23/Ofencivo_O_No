@@ -1,10 +1,10 @@
 # Ofensivo / No Ofensivo (español de Latinoamérica)
 
 Práctica de Machine Learning (ESCOM, IPN). Entra una frase en español de México hacia el sur
-(México, Centroamérica, Caribe, Sudamérica) y una **red neuronal sencilla (Embedding + BiLSTM)**
-dice si es **ofensiva** o **no ofensiva** — no solo por groserías, también por el **sentido** de la
-frase: "eres tan negro como la noche" o "estás tan gordo que generas gravedad" no tienen ninguna
-grosería y sí ofenden.
+(México, Centroamérica, Caribe, Sudamérica) y una **red neuronal sencilla — una CNN-1D en Keras
+con embeddings de fastText —** dice si es **ofensiva** o **no ofensiva**, no solo por groserías
+sino también por el **sentido** de la frase: "con esa cara de rancho nadie te va a contratar" no
+tiene ninguna grosería y sí ofende.
 
 ## Inicio rápido
 
@@ -12,14 +12,16 @@ grosería y sí ofenden.
 pip install -r requirements.txt
 python Ofensivo_o_NoOfensivo.py descargar            # 5 fuentes públicas (sin cuenta ni token)
 python Ofensivo_o_NoOfensivo.py preparar             # limpia, une, arma train/val/test + prueba de sentido
+python Ofensivo_o_NoOfensivo.py embeddings           # fastText en español: ~1.3 GB la primera vez
+python Ofensivo_o_NoOfensivo.py entrenar             # la CNN-1D (CPU, ~5-10 min)
 python Ofensivo_o_NoOfensivo.py entrenar-base        # baseline TF-IDF + Regresión Logística (5-Fold)
 python Ofensivo_o_NoOfensivo.py entrenar-categorias  # detectores de racismo, clasismo, etc.
-python Ofensivo_o_NoOfensivo.py entrenar             # la red Embedding + BiLSTM (CPU, ~20-30 min)
 python Ofensivo_o_NoOfensivo.py evaluar
-python predecir.py --texto "eres tan negro como la noche" --explicar
+python predecir.py --texto "con esa cara de rancho nadie te va a contratar" --explicar
 ```
 
-Todo corre en CPU; no hace falta GPU ni Colab (el notebook de `colab/` es opcional).
+Todo corre en CPU: no hace falta GPU ni Colab (el notebook de `colab/` es opcional). Keras corre
+sobre PyTorch (`KERAS_BACKEND=torch`, ya configurado en el código), así que no necesita TensorFlow.
 
 ## Datos
 
@@ -40,6 +42,11 @@ Datos armados por el equipo (en el repo):
 | `lexicon/jerga_mexicana.csv` | 1,350 variantes de insultos y jerga de México (y jerga no ofensiva: "chido", "no mames") |
 | `lexicon/jerga_regional.csv` | 584 variantes de 99 términos de 16 países: Argentina, Chile, Colombia, Perú, Venezuela, Cuba, Centroamérica, Ecuador, Bolivia, Uruguay... |
 | `frases/ofensas_implicitas.csv` | 292 frases en 29 patrones: ofensas **sin groserías** (comparaciones racistas, exageraciones del cuerpo, cumplidos envenenados, amenazas veladas...) y frases **no ofensivas con la misma estructura** ("estás tan feliz que contagias a todos") |
+
+Embeddings: [fastText `cc.es.300`](https://fasttext.cc/docs/en/crawl-vectors.html) (Facebook,
+2 millones de palabras, 300 dimensiones, CC-BY-SA-3.0). Se guardan solo las 47,291 palabras de
+nuestros datos que tienen vector (81%). Conoce toda la jerga regional: el vecino más cercano de
+"pelotudo" es "boludo", y los de "naco" son "joto", "culero" y "wey".
 
 No se usaron: OffendES (español de España), los datasets en inglés, ni
 `SinOdio-LATAM-Regional-HateSpeech` (su propia ficha advierte que sus etiquetas no son
@@ -62,29 +69,39 @@ México queda cubierto por el léxico.
   palabras como "gays", "negros" o "indígenas" aparecen casi siempre en frases de odio, y la red
   aprendía que *mencionar* un grupo ya es ofensivo.
 
-## Modelos
+## Modelo principal: CNN-1D en Keras (`red.py`, `entrenar.py`)
 
-### Red principal: Embedding + BiLSTM (`red.py`, `entrenar.py`)
+Es el bloque básico de una CNN (Convolución + ReLU + Pooling + Dense), aplicado a texto: en vez de
+una matriz de píxeles, la entrada es una fila de 60 palabras, cada una convertida en un vector de
+300 números por fastText. El filtro se desliza sobre **palabras** en lugar de píxeles.
 
 ```
-frase -> tokens -> Embedding(128) -> BiLSTM(128, ambos sentidos)
-      -> max-pooling + promedio -> Dense(64) + ReLU -> Dense(1) -> P(ofensivo)
+Embedding(300, fastText congelado)    cada palabra -> vector que ya "sabe" español
+Conv1D(128 filtros, kernel 3) + ReLU  cada filtro detecta un patrón de 3 palabras ("tan gordo que")
+GlobalMaxPooling1D                    la respuesta más fuerte de cada filtro, esté donde esté
+Dropout(0.3) -> Dense(64) + ReLU -> Dropout(0.3)
+Dense(1) + sigmoide                   P(ofensivo)
 ```
 
-3.6 millones de parámetros, entrenada desde cero en CPU. La BiLSTM lee la frase en orden, por
-eso puede separar "eres tan inteligente que..." de "eres tan feo que...", que una bolsa de
-palabras no distingue. Pérdida ponderada por el desbalance de clases, parada temprana con F1 de
-validación, y umbral de decisión elegido en validación (no siempre 0.5).
+- 123,649 parámetros entrenables (los 300 × 47k de fastText van congelados).
+- Inicialización He en las capas ReLU y Glorot en la salida sigmoide.
+- `compile(optimizer=Adam, loss="binary_crossentropy")`, `class_weight` por el desbalance de clases.
+- `EarlyStopping(monitor="val_loss", patience=3, restore_best_weights=True)`.
+- Umbral de decisión elegido en validación (0.45), no siempre 0.5.
+- Curvas de aprendizaje en `salidas/curvas_aprendizaje.png`.
 
-### Ensamble por votación (`votar.py`)
+Por qué una CNN y no una LSTM: la primera versión usaba una BiLSTM. La CNN es lo que se vio en
+clase, entrena ~5 veces más rápido en CPU (~30 s por época), y con fastText le ganó claramente en
+la prueba de sentido (ver Resultados).
 
-3 votantes; ofensivo si al menos 2 de 3 votan ofensivo:
+## Comparación y ensamble
 
-1. **Baseline** TF-IDF + Regresión Logística (con 5-Fold para elegir `C`).
-2. **Red BiLSTM**.
-3. **Comité de categorías**: un detector TF-IDF por categoría (racismo, clasismo, odio a
-   mujeres/LGBTI/política/discapacidad/apariencia/delincuencia, insulto personal); vota
-   ofensivo si cualquiera se activa. Entrenados con las etiquetas de `piuba_odio` + los léxicos.
+- **Baseline** TF-IDF + Regresión Logística, con 5-Fold para elegir `C`.
+- **Ensamble por votación** (`votar.py`, `predecir.py --ensamble`): baseline + CNN + **comité de
+  categorías** (un detector TF-IDF por categoría: racismo, clasismo, odio a mujeres / LGBTI /
+  política / discapacidad / apariencia / delincuencia, insulto personal; vota ofensivo si
+  cualquiera se activa). Ofensivo si 2 de 3 votan ofensivo. Su mayor aporte es explicar *qué tipo*
+  de ofensa es.
 
 ## Resultados
 
@@ -93,41 +110,56 @@ validación, y umbral de decisión elegido en validación (no siempre 0.5).
 | Modelo | Accuracy | F1 ofensivo |
 |---|---|---|
 | Baseline | 0.854 [0.845–0.863] | 0.606 [0.584–0.631] |
-| Red BiLSTM | 0.849 [0.841–0.858] | 0.625 [0.604–0.646] |
-| Ensamble | 0.842 [0.833–0.851] | **0.627** [0.607–0.647] |
+| **CNN + fastText** | 0.848 [0.840–0.857] | 0.606 [0.583–0.628] |
+| Ensamble | 0.845 [0.835–0.854] | 0.632 [0.610–0.651] |
 
-`prueba_sentido.tsv` (1,212 frases sin groserías de plantillas nunca vistas):
+`prueba_sentido.tsv` (1,212 frases sin groserías, de plantillas que el entrenamiento nunca vio):
 
 | Modelo | Acierto en ofensivas | Acierto en NO ofensivas | F1 ofensivo |
 |---|---|---|---|
 | Baseline | 95.7% | 36.6% | 0.872 |
-| Red BiLSTM | 88.5% | **46.5%** | 0.849 |
-| Ensamble | 95.6% | 31.4% | 0.864 |
+| BiLSTM sin fastText (versión anterior) | 88.5% | 46.5% | 0.849 |
+| **CNN + fastText** | 87.4% | **66.2%** | 0.874 |
+| Ensamble | 98.2% | 35.3% | 0.883 |
 
-Cómo leerlo: el F1 de `prueba_sentido` engaña un poco, porque el conjunto es ~70% ofensivo
-(decir siempre "ofensivo" ya daría ~0.82). La columna que importa es el **acierto en las frases no
-ofensivas que mencionan un grupo** ("Respetemos a los trans", "el café negro es mi favorito"):
-ahí la red le gana al baseline y al ensamble (en el ensamble, baseline y comité de categorías
-votan "ofensivo" casi siempre y le ganan a la red 2 contra 1), aunque todavía falla más de la
-mitad. Es la limitación principal
-del proyecto: con ~2 mil frases de contraste y embeddings aprendidos desde cero, la red no
-alcanza a aprender del todo que mencionar un grupo no es lo mismo que atacarlo.
+Cómo leerlo:
+
+- En tuits reales los tres empatan: los intervalos de confianza se traslapan.
+- La diferencia está en las **frases no ofensivas que mencionan un grupo** ("mi compañera es
+  indígena y es la mejor de la clase"). Ahí la CNN con fastText acierta el 66%, contra 37% del
+  baseline. El F1 de esa prueba engaña un poco: el conjunto es ~70% ofensivo, así que decir
+  siempre "ofensivo" ya daría ~0.82.
+- El ensamble baja a 35% en esas frases: el baseline y el comité marcan "ofensivo" casi siempre y
+  le ganan la votación a la CNN 2 contra 1. Por eso **la CNN sola es el modelo principal** de
+  `predecir.py`, y el ensamble queda para comparar y explicar.
+
+Limitaciones (decirlas tal cual):
+
+- Con frases de sentido totalmente nuevas acierta en unas y falla en otras. Atrapa "con esa
+  cara de rancho nadie te va a contratar" y "te ves tan flaco como un palillo, pareces enfermo",
+  pero no "ojalá te quedes sin trabajo, inútil" (0.32), y marca como ofensiva "el perro negro de
+  mi vecino es muy juguetón" (0.65).
+- **Sesgo por mención de grupos**: mejoró mucho, pero no desapareció.
+- Groserías que no ofenden a nadie ("prefiero comer mierda a hacer eso") siguen siendo un caso límite.
+- `--explicar` (quitar una palabra a la vez) dice poco cuando la red está muy segura (99%):
+  quitar una sola palabra casi no mueve la probabilidad.
 
 ## Estructura
 
 ```
-Ofensivo_o_NoOfensivo.py   punto de entrada (descargar / preparar / entrenar-* / evaluar / votar / predecir)
+Ofensivo_o_NoOfensivo.py   punto de entrada (descargar / preparar / embeddings / entrenar-* / evaluar / votar / predecir)
 config.py                  fuentes, rutas, red e hiperparámetros, todo centralizado
 descargar_datos.py         baja las fuentes (Hugging Face o URL directa) y unifica su esquema
 preparar_datos.py          limpieza, partición, prueba de sentido por grupos, oraciones del léxico
+preparar_embeddings.py     baja fastText (una vez, retoma si se corta) y lo filtra a nuestro vocabulario
 lexico.py                  convierte lexicon/*.csv en oraciones de entrenamiento
-red.py                     tokenizador, vocabulario y la red Embedding + BiLSTM
-entrenar.py                entrena la red (CPU)
+red.py                     tokenizador, vocabulario y la CNN-1D en Keras
+entrenar.py                entrena la CNN (EarlyStopping, umbral, curvas de aprendizaje)
 entrenar_baseline.py       TF-IDF + Regresión Logística con 5-Fold
 entrenar_categorias.py     detectores por categoría del comité
 votar.py                   ensamble por votación
 evaluar.py                 compara los 3 en prueba.tsv y prueba_sentido.tsv
-predecir.py                clasifica una frase; --explicar muestra qué palabras pesaron más
+predecir.py                clasifica una frase (CNN; --ensamble para votar); --explicar
 lexicon/                   jerga mexicana y regional (armado por el equipo)
 frases/                    ofensas sin groserías y contrastes (armado por el equipo)
 colab/Ofensivo_Colab.ipynb opcional, por si no quieres usar tu CPU
